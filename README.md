@@ -31,7 +31,8 @@
    - `REALTIME_SFU_BEARER_TOKEN`: App Secret الخاص بتطبيق Realtime SFU.
 5. أضف Repository variable:
    - `REALTIME_SFU_APP_ID`: App ID الخاص بتطبيق Realtime SFU.
-6. ادفع أي تحديث إلى فرع `main` أو شغّل workflow **Deploy MUNYAR VOICE** يدوياً.
+6. أضف Repository variable باسم `CLOUDFLARE_DEPLOY_ENABLED` وقيمته `true` بعد التأكد من إضافة الأسرار أعلاه.
+7. ادفع أي تحديث إلى فرع `main` أو شغّل workflow **MUNYAR VOICE CI and Deploy** يدوياً. بدون تفعيل المتغير سيعمل فحص الكود فقط ولن ينشر التطبيق.
 
 لا تشارك أي secret داخل المحادثة أو في Issues أو ملفات المستودع العامة. إذا سبق أن كُشف مفتاح، ألغِه وأنشئ بديلاً.
 
