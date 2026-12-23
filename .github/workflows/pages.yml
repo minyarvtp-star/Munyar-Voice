@@ -1,7 +1,7 @@
 name: Deploy MUNYAR VOICE to GitHub Pages
 on:
   push:
-    branches: [migration/no-cloudflare-p2p]
+    branches: [migration/no-cloudflare-p2p, fix/voice-reliability-mobile-ui]
   workflow_dispatch:
 permissions:
   contents: read
