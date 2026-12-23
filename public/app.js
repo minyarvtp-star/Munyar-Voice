@@ -59,7 +59,7 @@ async function connectRoomSocket(){
   roomSocket=new WebSocket(address.toString());
   roomSocket.onopen=()=>{if(!active)return;if(poller){clearInterval(poller);poller=null}heartbeat=setInterval(()=>{if(roomSocket&&roomSocket.readyState===WebSocket.OPEN)roomSocket.send(JSON.stringify({type:"heartbeat"}))},30000)};
   roomSocket.onmessage=e=>{try{applySnapshot(JSON.parse(e.data))}catch{}};
-  roomSocket.onclose=()=>{if(heartbeat)clearInterval(heartbeat);heartbeat=null;roomSocket=null;if(active&&!poller)poller=setInterval(refreshSnapshot,10000)};
+  roomSocket.onclose=()=>{if(heartbeat)clearInterval(heartbeat);heartbeat=null;roomSocket=null;if(active&&!leaving&&!poller)poller=setInterval(refreshSnapshot,10000)};
   roomSocket.onerror=()=>{try{roomSocket?.close()}catch{}};
  }catch{if(active&&!poller)poller=setInterval(refreshSnapshot,10000)}
 }
