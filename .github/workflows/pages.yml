@@ -24,7 +24,19 @@ jobs:
           test -f public/firebase-config.js
           node --check public/p2p-app.js
           node --check public/p2p-engine.js
-          node -e "JSON.parse(require('fs').readFileSync('firebase/database.rules.json','utf8'))"
+          node --check public/sw.js
+          node - <<'NODE'
+          const fs = require('fs');
+          const rules = JSON.parse(fs.readFileSync('firebase/database.rules.json', 'utf8')).rules;
+          if (rules['.read'] !== false || rules['.write'] !== false) throw new Error('Root database access must remain closed');
+          const room = rules.roomData['$roomId'];
+          const memberWrite = room.members['$uid']['.write'];
+          const signalValidate = room.signals['$targetUid']['$signalId']['.validate'];
+          if (!memberWrite.includes('numChildren() < 6') || !memberWrite.includes('blocked')) throw new Error('Member capacity/ban checks missing');
+          if (!signalValidate.includes('20000') || !signalValidate.includes('2048')) throw new Error('Signal payload size limits missing');
+          if (!room.messages['$messageId']['.validate'].includes('500')) throw new Error('Message size validation missing');
+          console.log('Firebase rules security invariants: OK');
+          NODE
       - name: Prepare Pages artifact
         run: |
           mkdir -p _site
