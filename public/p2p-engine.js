@@ -66,7 +66,9 @@ class MunyarP2P{
  }
  closePeer(peerId){
   const state=this.peers.get(peerId);if(!state)return;
-  state.pc.ontrack=null;state.pc.onicecandidate=null;state.pc.close();this.peers.delete(peerId);
+  state.pc.ontrack=null;state.pc.onicecandidate=null;state.pc.onconnectionstatechange=null;
+  state.pc.close();this.peers.delete(peerId);
+  this.onTrack(peerId,null);
  }
  setMuted(value){if(this.stream)this.stream.getAudioTracks().forEach(track=>track.enabled=!value);}
  async stop(){
