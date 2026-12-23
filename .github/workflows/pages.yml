@@ -24,6 +24,7 @@ jobs:
           test -f public/firebase-config.js
           node --check public/p2p-app.js
           node --check public/p2p-engine.js
+          node -e "JSON.parse(require('fs').readFileSync('firebase/database.rules.json','utf8'))"
       - name: Prepare Pages artifact
         run: |
           mkdir -p _site
