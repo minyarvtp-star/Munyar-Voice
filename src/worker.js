@@ -99,7 +99,7 @@ export class VoiceRoom {
    if(path==="/subscribe"&&req.method==="POST")return this.subscribe(member,await req.json());
    if(path==="/renegotiate"&&req.method==="POST")return this.renegotiate(member,await req.json());
    if(path==="/report"&&req.method==="POST")return this.report(member,await req.json());
-   if(path==="/turn"&&req.method==="POST")return this.turnCredentials();
+   if(path==="/turn"&&req.method==="POST"){const now=Date.now();if(member.lastTurnAt&&now-member.lastTurnAt<5000)return fail(429,"TURN_RATE_LIMIT","انتظر قليلاً قبل طلب إعداد الاتصال مجدداً.");member.lastTurnAt=now;await this.save();return this.turnCredentials();}
    return fail(404,"NOT_FOUND","العملية غير موجودة.");
   }catch(e){return fail(500,"ROOM_ERROR","تعذّر تنفيذ العملية داخل الغرفة.");}
  }
@@ -113,7 +113,7 @@ export class VoiceRoom {
   const hash=await sha(token);if(this.room.banned.includes(hash))return fail(403,"BANNED","لا يمكنك دخول هذه الغرفة.");
   if(this.room.isPrivate&&!isOwner){const pin=String(body.pin||"");const ipKey=await sha(ip);const attempts=this.room.pinAttempts||{};const now=Date.now();const recent=(attempts[ipKey]||[]).filter(t=>t>now-900000);if(recent.length>=8)return fail(429,"PIN_RATE_LIMIT","محاولات كثيرة لرمز الدخول. حاول بعد 15 دقيقة.");if(await sha(pin)!==this.room.pinHash){recent.push(now);attempts[ipKey]=recent;this.room.pinAttempts=attempts;await this.save();return fail(403,"PIN_INVALID","رمز الغرفة غير صحيح.");}delete attempts[ipKey];this.room.pinAttempts=attempts;}
   let member=this.room.members.find(m=>m.tokenHash===hash);
-  if(member){await this.closeMember(member);member.producerSession=null;member.consumerSession=null;if(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN){member.producerSession=await this.newSfuSession();member.consumerSession=await this.newSfuSession();}member.published=false;member.subscribed=[];member.lastSeen=Date.now();await this.save();return json({participantId:member.id,role:member.role,voiceConfigured:!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN)});}
+  if(member){const now=Date.now();if(member.lastReconnectAt&&now-member.lastReconnectAt<5000)return fail(429,"RECONNECT_RATE_LIMIT","انتظر قليلاً قبل إعادة الاتصال.");member.lastReconnectAt=now;await this.closeMember(member);member.producerSession=null;member.consumerSession=null;if(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN){member.producerSession=await this.newSfuSession();member.consumerSession=await this.newSfuSession();}member.published=false;member.subscribed=[];member.lastSeen=Date.now();await this.save();return json({participantId:member.id,role:member.role,voiceConfigured:!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN)});}
   if(this.room.members.length>=30)return fail(409,"ROOM_FULL","الغرفة وصلت للحد الأقصى (30 مشاركاً).");
   const voiceConfigured=!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN);
   let producerSession=null,consumerSession=null;
@@ -126,6 +126,7 @@ export class VoiceRoom {
  async sfu(path,init={}){if(!this.env.REALTIME_SFU_APP_ID||!this.env.REALTIME_SFU_BEARER_TOKEN)throw new Error("SFU_NOT_CONFIGURED");const response=await fetch("https://rtc.live.cloudflare.com/v1/apps/"+encodeURIComponent(this.env.REALTIME_SFU_APP_ID)+path,{...init,headers:{authorization:"Bearer "+this.env.REALTIME_SFU_BEARER_TOKEN,"content-type":"application/json",...(init.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok||data.errorCode||data.errors?.length)throw new Error("SFU_REQUEST_FAILED");return data;}
  async publish(member,body){
   if(!member.producerSession)return fail(503,"VOICE_NOT_CONFIGURED","خدمة الصوت لم تُربط بعد.");
+  if(member.published)return fail(409,"ALREADY_PUBLISHED","الميكروفون متصل بالفعل.");
   if(member.muted)return fail(403,"MUTED","تم كتم الميكروفون من إدارة الغرفة.");
   const sdp=body.sessionDescription;const mid=String(body.mid||"");
   if(!sdp||sdp.type!=="offer"||!sdp.sdp||!mid)return fail(400,"OFFER_INVALID","بيانات الاتصال الصوتي غير صالحة.");
