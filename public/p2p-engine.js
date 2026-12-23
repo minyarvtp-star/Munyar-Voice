@@ -22,7 +22,7 @@ class MunyarP2P{
    const peerId=snapshot.key;
    if(peerId!==this.uid&&this.uid.localeCompare(peerId)<0)this.ensurePeer(peerId,true).catch(error=>this.onState("تعذّر بدء اتصال مشارك: "+error.message));
   };
-  this.memberRemoved=snapshot=>{if(snapshot.key!==this.uid)this.closePeer(snapshot.key);};
+  this.memberRemoved=snapshot=>{if(snapshot.key!==this.uid){this.retryCounts.delete(snapshot.key);this.closePeer(snapshot.key);}};
   this.memberRef.on("child_added",this.memberAdded);
   this.memberRef.on("child_removed",this.memberRemoved);
   const existing=await this.memberRef.once("value");
