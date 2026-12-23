@@ -36,7 +36,7 @@ export default {
     const data=await joined.json();
     return json({room,data},201);
    }
-   const match=url.pathname.match(/^\/api\/rooms\/([a-f0-9]{16})\/(snapshot|join|heartbeat|leave|chat|moderate|publish|subscribe|renegotiate|report)$/);
+   const match=url.pathname.match(/^\/api\/rooms\/([a-f0-9]{16})\/(snapshot|join|heartbeat|leave|chat|moderate|hand|publish|subscribe|renegotiate|report)$/);
    if(match){
     const [,id,action]=match;
     const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
@@ -87,6 +87,7 @@ export class VoiceRoom {
    if(path==="/leave"&&req.method==="POST")return this.leave(member);
    if(path==="/chat"&&req.method==="POST")return this.chat(member,await req.json());
    if(path==="/moderate"&&req.method==="POST")return this.moderate(member,await req.json());
+   if(path==="/hand"&&req.method==="POST"){member.raisedHand=!!(await req.json()).raised;await this.save();return json({ok:true});}
    if(path==="/publish"&&req.method==="POST")return this.publish(member,await req.json());
    if(path==="/subscribe"&&req.method==="POST")return this.subscribe(member,await req.json());
    if(path==="/renegotiate"&&req.method==="POST")return this.renegotiate(member,await req.json());
@@ -153,7 +154,7 @@ export class VoiceRoom {
  }
  async report(member,body){const reason=String(body.reason||"").trim().slice(0,300);if(!reason)return fail(400,"REPORT_INVALID","اكتب سبب البلاغ.");this.room.reports.push({from:member.id,reason,at:Date.now()});this.room.reports=this.room.reports.slice(-50);await this.save();return json({ok:true});}
  async closeMember(m){for(const sid of [m.producerSession,m.consumerSession]){if(!sid)continue;try{const info=await this.sfu("/sessions/"+sid);const tracks=(info.tracks||[]).filter(t=>t.location==="local"&&t.mid).map(t=>({mid:t.mid}));if(tracks.length)await this.sfu("/sessions/"+sid+"/tracks/close",{method:"PUT",body:JSON.stringify({tracks,force:true})});}catch{}}}
- async leave(member){await this.closeMember(member);this.room.members=this.room.members.filter(m=>m.id!==member.id);await this.save();await this.updateDirectory();if(!this.room.members.length){this.room.ended=true;await this.state.storage.deleteAll();this.room=null;}return json({ok:true});}
+ async leave(member){if(member.role==="owner"){for(const other of [...this.room.members])await this.closeMember(other);const id=this.room.id;const directory=this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName("global"));await directory.fetch("https://directory/update",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id,participants:0})});await this.state.storage.deleteAll();this.room=null;return json({ok:true,terminated:true});}await this.closeMember(member);this.room.members=this.room.members.filter(m=>m.id!==member.id);await this.save();await this.updateDirectory();if(!this.room.members.length){this.room.ended=true;await this.state.storage.deleteAll();this.room=null;}return json({ok:true});}
  async updateDirectory(){const stub=this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName("global"));await stub.fetch("https://directory/update",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:this.room.id,participants:this.room.members.length})});}
  async alarm(){await this.ready;if(!this.room)return;const cutoff=Date.now()-45000;const stale=this.room.members.filter(m=>m.lastSeen<cutoff);for(const m of stale){await this.closeMember(m);this.room.members=this.room.members.filter(x=>x.id!==m.id);}if(this.room.members.length){await this.save();await this.updateDirectory();}else{const id=this.room.id;const stub=this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName("global"));await stub.fetch("https://directory/update",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id,participants:0})});await this.state.storage.deleteAll();this.room=null;}}
 }
