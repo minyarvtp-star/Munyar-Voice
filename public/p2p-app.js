@@ -1,0 +1,41 @@
+(() => {
+"use strict";
+const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast=s=>{const el=$("toast");if(!el)return;el.textContent=s;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2500)};
+let auth,db,user,profileName=sessionStorage.getItem("mv-name")||"",roomId=null,roomData=null,engine=null,muted=false,roomRef=null;
+function show(el,on){$(el)?.classList.toggle("hidden",!on)}
+function setStatus(s,ok=false){const e=$("apiState");if(e){e.textContent=s;e.classList.toggle("ok",ok)}}
+function paintProfile(){if($("displayLabel"))$("displayLabel").textContent=profileName;if($("avatar"))$("avatar").textContent=[...profileName][0]||"م"}
+async function ensureName(){if(profileName)return true;show("nameDialog",true);return new Promise(resolve=>{$("nameForm").onsubmit=e=>{e.preventDefault();profileName=new FormData(e.currentTarget).get("displayName").trim().slice(0,24);if(!profileName)return;sessionStorage.setItem("mv-name",profileName);paintProfile();show("nameDialog",false);resolve(true)}})}
+async function boot(){
+ if(!window.MUNYAR_FIREBASE_CONFIG||!window.MUNYAR_FIREBASE_CONFIG.apiKey||window.MUNYAR_FIREBASE_CONFIG.apiKey.startsWith("YOUR_")){setStatus("بانتظار إعداد Firebase");$("rooms").innerHTML='<div class="empty">أضف إعدادات Firebase أولاً وفق ملف firebase/SETUP_AR.md.</div>';return}
+ try{firebase.initializeApp(window.MUNYAR_FIREBASE_CONFIG);auth=firebase.auth();db=firebase.database();const cred=await auth.signInAnonymously();user=cred.user;setStatus("متصل بالخدمة",true);paintProfile();await loadRooms();wireUI()}catch(e){setStatus("تعذّر الاتصال");toast("Firebase: "+e.message)}
+}
+async function loadRooms(){db.ref("rooms").orderByChild("createdAt").limitToLast(50).on("value",snap=>{const data=snap.val()||{};const rooms=Object.entries(data).map(([id,r])=>({id,...r})).filter(r=>!r.closedAt&&(!r.isPrivate||r.members?.[user.uid]));$("roomCount").textContent=rooms.length;$("rooms").innerHTML=rooms.length?rooms.reverse().map(r=>'<article class="room-card"><div class="room-card-top"><span class="room-icon">'+(r.type==="music"?"🎼":r.type==="games"?"🎮":"☕")+'</span><span class="api-state ok">● مباشر</span></div><h3>'+esc(r.name)+'</h3><p>'+esc(r.topic||"مساحة جديدة")+'</p><div class="room-meta"><span>♙ '+Object.keys(r.members||{}).length+' مشارك</span><span>'+(r.isPrivate?"🔒 خاصة":"عامة")+'</span></div><button class="join" data-room="'+r.id+'">دخول الغرفة ←</button></article>').join(""):'<div class="empty">لا توجد غرف نشطة الآن. أنشئ أول غرفة.</div>';document.querySelectorAll("[data-room]").forEach(b=>b.onclick=()=>joinRoom(b.dataset.room))})}
+function wireUI(){
+ document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{document.querySelectorAll(".filter").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".room-card").forEach(card=>card.style.display=b.dataset.type==="all"||card.querySelector(".room-icon").textContent===(b.dataset.type==="music"?"🎼":b.dataset.type==="games"?"🎮":"☕")?"":"none")});
+ $("roomSearch").oninput=()=>document.querySelectorAll(".room-card").forEach(c=>c.style.display=c.textContent.toLowerCase().includes($("roomSearch").value.toLowerCase())?"":"none");
+ $("createOpen").onclick=$("navCreate").onclick=async()=>{if(await ensureName())show("createDialog",true)};
+ document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>show("createDialog",false));
+ $("privateCheck").onchange=()=>show("pinWrap",$("privateCheck").checked);
+ $("createForm").onsubmit=async e=>{e.preventDefault();if(!(await ensureName()))return;const f=new FormData(e.currentTarget),ref=db.ref("rooms").push(),now=Date.now();const room={name:String(f.get("name")).trim().slice(0,48),topic:String(f.get("topic")||"").slice(0,90),type:f.get("type"),isPrivate:false,ownerId:user.uid,createdAt:now,members:{[user.uid]:{name:profileName,role:"owner",joinedAt:now}}};try{await ref.set(room);show("createDialog",false);await enterRoom(ref.key,room)}catch(err){toast("تعذّر إنشاء الغرفة: "+err.message)}};
+ $("micToggle").onclick=async()=>{if(!engine)return;try{if(!engine.stream){await engine.enableMicrophone();muted=false}else{muted=!muted;engine.setMuted(muted)}$("micToggle").classList.toggle("active",!muted);$("micToggle").innerHTML=muted?"<span>🔇</span><b>إلغاء الكتم</b>":"<span>🎙</span><b>كتم الميكروفون</b>";$("connectionStatus").textContent=muted?"الميكروفون مكتوم":"الميكروفون يعمل"}catch(e){toast(e.message)}};
+ $("leaveRoom").onclick=()=>leaveRoom(false);$("backLobby").onclick=()=>leaveRoom(false);$("copyInvite").onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname+"?room="+roomId);toast("تم نسخ رابط الغرفة")}catch{toast("تعذّر النسخ")}};
+ $("chatForm").onsubmit=async e=>{e.preventDefault();const text=$("chatInput").value.trim();if(!text||!roomId)return;try{await db.ref("rooms/"+roomId+"/messages").push({uid:user.uid,name:profileName,text:text.slice(0,500),createdAt:firebase.database.ServerValue.TIMESTAMP});$("chatInput").value=""}catch(err){toast("تعذّر إرسال الرسالة")}};
+ $("handToggle").onclick=()=>toast("ميزة رفع اليد ستضاف في المرحلة التالية");$("reportRoom").onclick=()=>toast("أرسل البلاغ إلى إدارة المنصة عبر قناة الدعم");
+ const id=new URLSearchParams(location.search).get("room");if(id)joinRoom(id);
+}
+async function joinRoom(id){if(!(await ensureName()))return;try{const ref=db.ref("rooms/"+id),snap=await ref.once("value");if(!snap.exists())throw Error("الغرفة غير موجودة أو انتهت");const r=snap.val();if(r.isPrivate&&!r.members?.[user.uid])throw Error("هذه الغرفة خاصة");if(Object.keys(r.members||{}).length>=6)throw Error("الغرفة وصلت للحد التجريبي (6 أشخاص)");await ref.child("members/"+user.uid).set({name:profileName,role:"speaker",joinedAt:firebase.database.ServerValue.TIMESTAMP});await enterRoom(id,r)}catch(e){toast(e.message)}}
+async function enterRoom(id,r){roomId=id;roomData=r;roomRef=db.ref("rooms/"+id);$("lobby").classList.add("hidden");show("roomScreen",true);$("activeRoomName").textContent=r.name;$("activeRoomTopic").textContent=r.topic||"أهلاً بك";$("activeRoomType").textContent=r.type==="music"?"موسيقى":r.type==="games"?"ألعاب":"دردشة";show("voiceNotice",false);$("connectionStatus").textContent="جارٍ إنشاء اتصالات الصوت المباشرة…";
+ engine=new MunyarP2P(db,user.uid,id,(peer,stream)=>{let a=document.getElementById("audio-"+peer);if(!a){a=document.createElement("audio");a.id="audio-"+peer;a.autoplay=true;a.playsInline=true;document.body.append(a)}a.srcObject=stream;a.play().catch(()=>toast("المس الشاشة لتفعيل تشغيل الصوت"))},s=>$("connectionStatus").textContent=s);
+ await engine.start();
+ roomRef.child("members").on("value",s=>renderMembers(s.val()||{}));
+ roomRef.child("messages").limitToLast(80).on("value",s=>renderMessages(s.val()||{}));
+ roomRef.child("members/"+user.uid).onDisconnect().remove();
+}
+function renderMembers(members){const list=Object.entries(members);$("participantCount").textContent=list.length+" مشارك";$("participants").innerHTML=list.map(([id,p])=>'<div class="person"><div class="person-avatar">'+esc([...String(p.name||"?")][0])+'</div><b>'+esc(p.name)+(id===user.uid?" (أنت)":"")+'</b><small>'+(p.role==="owner"?"مالك الغرفة":"متحدث")+'</small></div>').join("")}
+function renderMessages(messages){$("chatMessages").innerHTML=Object.values(messages).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).slice(-80).map(m=>'<div class="message"><b>'+esc(m.name)+'</b><p>'+esc(m.text)+'</p></div>').join("");$("chatMessages").scrollTop=$("chatMessages").scrollHeight}
+async function leaveRoom(remove=true){if(!roomId)return;const id=roomId;try{if(engine)await engine.stop();if(remove)await db.ref("rooms/"+id+"/members/"+user.uid).remove();document.querySelectorAll("audio[id^='audio-']").forEach(a=>a.remove());roomRef?.off();}catch{}engine=null;roomId=null;roomRef=null;show("roomScreen",false);$("lobby").classList.remove("hidden");history.replaceState(null,"",location.pathname);toast("غادرت الغرفة")}
+window.addEventListener("pagehide",()=>{if(engine)engine.stop()});
+boot();
+})();
