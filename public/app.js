@@ -44,7 +44,7 @@ async function syncSubscriptions(){if(!consumer||!active)return;const r=await ap
   const card=document.createElement("div");card.className="person"+(p.published?" speaking":"");
   const avatar=document.createElement("div");avatar.className="person-avatar";avatar.textContent=[...p.name][0]||"؟";
   const name=document.createElement("b");name.textContent=p.name+(p.id===snapshot.selfId?" (أنت)":"");
-  const role=document.createElement("small");role.textContent=p.role==="owner"?"مالك الغرفة":p.role==="moderator"?"مشرف":p.role==="speaker"?"متحدث":p.muted?"مكتوم":p.raisedHand?"✋ رفع يده":"مستمع";
+  const role=document.createElement("small");role.textContent=p.role==="owner"?"مالك الغرفة":p.role==="moderator"?"مشرف":p.muted?"مكتوم":p.role==="speaker"?"متحدث":p.raisedHand?"✋ رفع يده":"مستمع";
   card.append(avatar,name,role);
   if(canModerate&&p.id!==snapshot.selfId&&p.role!=="owner"){
    const actions=document.createElement("div");actions.className="mod-actions";
