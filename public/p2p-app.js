@@ -82,7 +82,7 @@ async function joinRoom(id){
   const meta=metaSnap.val(),data=roomSnap.val(),members=data.members||{};
   if(members[user.uid])return enterRoom(id,meta,data.ownerId===user.uid);
   if(Object.keys(members).length>=6)throw new Error("الغرفة ممتلئة حالياً (الحد 6 مشاركين).");
-  await db.ref(memberPath(id)).set({name:displayName,role:"speaker",joinedAt:Date.now(),handRaised:false,mutedByOwner:false});
+  await db.ref(memberPath(id)).set({name:displayName,role:"speaker",joinedAt:Date.now(),handRaised:false});
   await enterRoom(id,meta,false);
  }catch(error){toast(error.message||"تعذّر دخول الغرفة.");}
 }
@@ -118,8 +118,7 @@ function handleMembers(members){
  show("viewReports",isOwner);
  const self=members[user.uid];
  if(!self){if(activeRoomId)leaveRoom(true);return;}
- if(self.mutedByOwner){muted=true;engine?.setMuted(true);$("micToggle").classList.add("active");$("micToggle").innerHTML="<span>🔇</span><b>كتم بواسطة الإدارة</b>";$("micToggle").disabled=true;}
- else {$("micToggle").disabled=false;}
+
 }
 async function moderateMember(uid,action){
  if(roomMeta?.ownerId!==user.uid)return;
