@@ -30,7 +30,7 @@
           ".read": "auth != null && root.child('roomData').child($roomId).child('members').child(auth.uid).exists()",
           "$messageId": {
             ".write": "auth != null && root.child('roomData').child($roomId).child('members').child(auth.uid).exists() && ((!newData.exists() && (data.child('uid').val() === auth.uid || root.child('roomData').child($roomId).child('ownerId').val() === auth.uid)) || (newData.child('uid').val() === auth.uid && newData.child('text').isString()))",
-            ".validate": "!newData.exists() || (newData.hasChildren(['uid','name','text','createdAt']) && newData.child('uid').val() === auth.uid && newData.child('name').val() === root.child('roomData').child($roomId).child('members').child(auth.uid).child('name').val() && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500 && newData.child('createdAt').isNumber())"
+            ".validate": "!newData.exists() || (newData.hasChildren(['uid','name','text','createdAt']) && newData.child('uid').val() === auth.uid && newData.child('name').val() === root.child('roomData').child($roomId).child('members').child(auth.uid).child('name').val() && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500 && newData.child('createdAt').isNumber() && newData.child('createdAt').val() <= now + 10000 && newData.child('createdAt').val() >= now - 120000)"
           }
         },
         "signals": {
@@ -38,7 +38,7 @@
             ".read": "auth != null && auth.uid === $targetUid && root.child('roomData').child($roomId).child('members').child(auth.uid).exists()",
             "$signalId": {
               ".write": "auth != null && root.child('roomData').child($roomId).child('members').child(auth.uid).exists() && ((newData.exists() && newData.child('from').val() === auth.uid && root.child('roomData').child($roomId).child('members').child($targetUid).exists()) || (!newData.exists() && (data.child('from').val() === auth.uid || auth.uid === $targetUid)))",
-              ".validate": "!newData.exists() || (newData.hasChildren(['from','type','createdAt']) && newData.child('from').val() === auth.uid && newData.child('createdAt').isNumber() && ((newData.child('type').val() === 'offer' || newData.child('type').val() === 'answer') && newData.child('description').child('type').val() === newData.child('type').val() && newData.child('description').child('sdp').isString() && newData.child('description').child('sdp').val().length <= 20000 || newData.child('type').val() === 'candidate' && newData.child('candidate').child('candidate').isString() && newData.child('candidate').child('candidate').val().length <= 2048))"
+              ".validate": "!newData.exists() || (newData.hasChildren(['from','type','createdAt']) && newData.child('from').val() === auth.uid && newData.child('createdAt').isNumber() && newData.child('createdAt').val() <= now + 10000 && newData.child('createdAt').val() >= now - 120000 && ((newData.child('type').val() === 'offer' || newData.child('type').val() === 'answer') && newData.child('description').child('type').val() === newData.child('type').val() && newData.child('description').child('sdp').isString() && newData.child('description').child('sdp').val().length <= 20000 || newData.child('type').val() === 'candidate' && newData.child('candidate').child('candidate').isString() && newData.child('candidate').child('candidate').val().length <= 2048))"
             }
           }
         },
