@@ -57,7 +57,7 @@ async function connectRoomSocket(){
   const ticket=await api("/api/rooms/"+active.id+"/ws-ticket",{});
   const address=new URL("/api/rooms/"+active.id+"/ws",location.href);address.protocol=location.protocol==="https:"?"wss:":"ws:";address.searchParams.set("ticket",ticket.ticket);
   roomSocket=new WebSocket(address.toString());
-  roomSocket.onopen=()=>{if(!active)return;if(poller){clearInterval(poller);poller=null}heartbeat=setInterval(()=>{if(roomSocket&&roomSocket.readyState===WebSocket.OPEN)roomSocket.send(JSON.stringify({type:"heartbeat"}))},60000)};
+  roomSocket.onopen=()=>{if(!active)return;clearTimeout(socketRetry);socketRetry=null;if(poller){clearInterval(poller);poller=null}heartbeat=setInterval(()=>{if(roomSocket&&roomSocket.readyState===WebSocket.OPEN)roomSocket.send(JSON.stringify({type:"heartbeat"}))},60000)};
   roomSocket.onmessage=e=>{try{applySnapshot(JSON.parse(e.data))}catch{}};
   roomSocket.onclose=()=>{if(heartbeat)clearInterval(heartbeat);heartbeat=null;roomSocket=null;if(active&&!leaving){if(!poller)poller=setInterval(refreshSnapshot,10000);clearTimeout(socketRetry);socketRetry=setTimeout(()=>{if(active&&!roomSocket)connectRoomSocket()},20000)}};
   roomSocket.onerror=()=>{try{roomSocket?.close()}catch{}};
