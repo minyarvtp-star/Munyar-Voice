@@ -47,7 +47,7 @@
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || auth.uid === root.child('roomData').child($roomId).child('ownerId').val())",
             ".write": "auth != null && auth.uid === root.child('roomData').child($roomId).child('ownerId').val()",
-            ".validate": "!newData.exists() || ((!newData.child('muted').exists() || newData.child('muted').isBoolean()) && (!newData.child('blocked').exists() || newData.child('blocked').isBoolean()) && newData.hasChildren(['muted','blocked']))"
+            ".validate": "!newData.exists() || ((!newData.child('muted').exists() || newData.child('muted').isBoolean()) && (!newData.child('blocked').exists() || newData.child('blocked').isBoolean()) && (newData.child('muted').exists() || newData.child('blocked').exists()))"
           }
         },
         "reports": {
