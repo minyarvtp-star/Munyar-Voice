@@ -66,6 +66,12 @@ function wireUI(){
   catch(error){toast("تعذّر إنشاء الغرفة: "+error.message);console.error(error);}
  };
  $("micToggle").onclick=toggleMicrophone;
+ $("audioUnlock").onclick=async()=>{
+  const audios=[...document.querySelectorAll("audio[id^='audio-']")];
+  let played=0;
+  for(const audio of audios){try{await audio.play();played++;}catch(error){console.warn("audio playback blocked",error);}}
+  toast(played?"تم تفعيل تشغيل الصوت.":"لا يوجد صوت وارد بعد؛ انتظر دخول متحدث وجرّب مجدداً.");
+ };
  $("handToggle").onclick=toggleHand;
  $("leaveRoom").onclick=()=>leaveRoom();
  $("backLobby").onclick=()=>leaveRoom();
