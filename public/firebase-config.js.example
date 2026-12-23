@@ -1,0 +1,9 @@
+// انسخ هذا الملف إلى firebase-config.js وضع إعدادات مشروع Firebase الخاص بك.
+// هذه القيم تعريفية للواجهة وليست مفاتيح سرية. لا تضع service-account أو مفاتيح Admin هنا.
+window.MUNYAR_FIREBASE_CONFIG = {
+  apiKey: "YOUR_FIREBASE_WEB_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+  projectId: "YOUR_PROJECT_ID",
+  appId: "YOUR_FIREBASE_APP_ID"
+};
