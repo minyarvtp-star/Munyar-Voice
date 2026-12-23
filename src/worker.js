@@ -1,4 +1,4 @@
-const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options":"nosniff", "referrer-policy":"no-referrer", "x-frame-options":"DENY" } });
 const fail = (status, code, message) => json({ error: { code, message } }, status);
 const randomId = (n = 12) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => x.toString(16).padStart(2,"0")).join("");
 const sha = async value => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -9,7 +9,7 @@ const validRoom = s => typeof s==="string" && /^[a-z0-9][a-z0-9-]{5,31}$/.test(s
 export default {
  async fetch(request, env) {
   const url = new URL(request.url);
-  if(!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+  if(!url.pathname.startsWith("/api/")) { const asset=await env.ASSETS.fetch(request);const headers=new Headers(asset.headers);headers.set("x-content-type-options","nosniff");headers.set("referrer-policy","strict-origin-when-cross-origin");headers.set("x-frame-options","DENY");headers.set("permissions-policy","microphone=(self), camera=(), geolocation=()");return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers}); }
   if(!sameOrigin(request)) return fail(403,"ORIGIN_REJECTED","الطلب غير مسموح من مصدر خارجي.");
   try {
    if(url.pathname==="/api/health" && request.method==="GET") return json({ok:true,service:"MUNYAR VOICE API",voiceConfigured:!!(env.REALTIME_SFU_APP_ID&&env.REALTIME_SFU_BEARER_TOKEN)});
@@ -42,7 +42,9 @@ export default {
     const [,id,action]=match;
     const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
     const headers=new Headers(request.headers); headers.set("x-room-id",id);
-    return stub.fetch("https://room/"+action,{method:request.method,headers,body:["GET","HEAD"].includes(request.method)?undefined:request.body});
+    let body;
+    if(!["GET","HEAD"].includes(request.method)){body=await request.arrayBuffer();if(body.byteLength>1100000)return fail(413,"BODY_TOO_LARGE","حجم الطلب أكبر من المسموح.");}
+    return stub.fetch("https://room/"+action,{method:request.method,headers,body});
    }
    return fail(404,"NOT_FOUND","المسار غير موجود.");
   } catch(e) {
