@@ -9,10 +9,10 @@ const ids = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => ma
 const references = [...app.matchAll(/\$\(["']([^"']+)["']\)/g)].map(match => match[1]);
 const missing = [...new Set(references.filter(id => !ids.has(id)))];
 
-assert.deepEqual(missing, [], \`App references missing HTML elements: \${missing.join(", ")}\`);
+assert.deepEqual(missing, [], "App references missing HTML elements: " + missing.join(", "));
 assert(ids.has("joinDialog") && ids.has("joinForm") && ids.has("joinPin"), "Room join dialog is incomplete");
 assert(ids.has("createDialog") && ids.has("createForm"), "Room creation dialog is incomplete");
 assert(css.includes("@media(max-width:600px)") && css.includes("env(safe-area-inset-bottom"), "Mobile and safe-area styles are missing");
 assert(html.indexOf("lucide.min.js") < html.indexOf("/app.js"), "Icon library must load before app.js");
 
-console.log(\`UI integrity passed: \${ids.size} HTML IDs, \${new Set(references).size} app references, responsive styles present.\`);
+console.log("UI integrity passed: " + ids.size + " HTML IDs, " + new Set(references).size + " app references, responsive styles present.");
