@@ -144,7 +144,7 @@ export class VoiceRoom {
   return json({empty:false,sessionDescription:result.sessionDescription||null,subscribed:wanted.map(m=>m.id)});
  }
  async renegotiate(member,body){
-  const answer=body.sessionDescription;if(!member.consumerSession||!answer||answer.type!=="answer"||!answer.sdp)return fail(400,"ANSWER_INVALID","إجابة الاتصال غير صالحة.");
+  const answer=body.sessionDescription;if(!member.consumerSession||!answer||answer.type!=="answer"||!answer.sdp)return fail(400,"ANSWER_INVALID","إجابة الاتصال غير صالحة.");if(!member.pendingSubscriptions?.length)return fail(409,"NO_NEGOTIATION_PENDING","لا توجد تهيئة اتصال بانتظار الإجابة.");
   await this.sfu("/sessions/"+member.consumerSession+"/renegotiate",{method:"PUT",body:JSON.stringify({sessionDescription:answer})});member.subscribed=[...new Set([...(member.subscribed||[]),...(member.pendingSubscriptions||[])])];member.pendingSubscriptions=[];await this.save();
   return json({ok:true});
  }
