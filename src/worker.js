@@ -123,7 +123,7 @@ export class VoiceRoom {
   return json({participantId:member.id,role:member.role,voiceConfigured});
  }
  async newSfuSession(){const r=await this.sfu("/sessions/new",{method:"POST"});if(!r.sessionId)throw new Error("SFU session missing");return r.sessionId;}
- async sfu(path,init={}){if(!this.env.REALTIME_SFU_APP_ID||!this.env.REALTIME_SFU_BEARER_TOKEN)throw new Error("SFU_NOT_CONFIGURED");const response=await fetch("https://rtc.live.cloudflare.com/v1/apps/"+encodeURIComponent(this.env.REALTIME_SFU_APP_ID)+path,{...init,headers:{authorization:"Bearer "+this.env.REALTIME_SFU_BEARER_TOKEN,"content-type":"application/json",...(init.headers||{})},signal:AbortSignal.timeout(10000)});const data=await response.json().catch(()=>({}));if(!response.ok||data.errorCode||data.errors?.length)throw new Error("SFU_REQUEST_FAILED");return data;}
+ async sfu(path,init={}){if(!this.env.REALTIME_SFU_APP_ID||!this.env.REALTIME_SFU_BEARER_TOKEN)throw new Error("SFU_NOT_CONFIGURED");const response=await fetch("https://rtc.live.cloudflare.com/v1/apps/"+encodeURIComponent(this.env.REALTIME_SFU_APP_ID)+path,{...init,headers:{authorization:"Bearer "+this.env.REALTIME_SFU_BEARER_TOKEN,"content-type":"application/json",...(init.headers||{})},signal:AbortSignal.timeout(10000)});const data=await response.json().catch(()=>({}));if(!response.ok||data.errorCode||data.errors?.length||data.tracks?.some(t=>t.errorCode||t.error||t.status==="error"))throw new Error("SFU_REQUEST_FAILED");return data;}
  async publish(member,body){
   if(!["owner","moderator","speaker"].includes(member.role))return fail(403,"MIC_PERMISSION_REQUIRED","أنت مستمع حالياً. ارفع يدك وانتظر موافقة المشرف.");
   if(!member.producerSession)return fail(503,"VOICE_NOT_CONFIGURED","خدمة الصوت لم تُربط بعد.");
