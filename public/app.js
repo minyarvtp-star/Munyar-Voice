@@ -14,7 +14,7 @@ const $=id=>document.getElementById(id);let rooms=[],filter="all",active=null,to
    const actions=document.createElement("div");actions.className="mod-actions";
    const addAction=(label,action)=>{const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{try{await api("/api/rooms/"+active.id+"/moderate",{participantId:p.id,action,value:!p.muted});await refreshSnapshot()}catch(e){toast(e.message)}};actions.append(b)};
    addAction(p.muted?"فك الكتم":"كتم","mute");addAction("إخراج","kick");addAction("حظر","ban");
-   if(me.role==="owner")addAction(p.role==="moderator"?"إلغاء الإشراف":"ترقية","promote");
+   if(me.role==="owner")addAction(p.role==="moderator"?"إلغاء الإشراف":"ترقية",p.role==="moderator"?"demote":"promote");
    card.append(actions);
   }
   root.append(card);
