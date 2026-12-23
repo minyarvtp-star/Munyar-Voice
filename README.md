@@ -43,10 +43,12 @@
 ```bash
 npm install
 ```
-أنشئ ملف `.dev.vars` محلياً (وهو مستثنى من Git) وضع فيه:
+انسخ `.dev.vars.example` إلى `.dev.vars` محلياً (والملف الحقيقي مستثنى من Git) ثم أضف بيانات SFU وTURN:
 ```ini
 REALTIME_SFU_APP_ID=your-app-id
 REALTIME_SFU_BEARER_TOKEN=your-app-secret
+TURN_KEY_ID=your-turn-key-id
+TURN_KEY_API_TOKEN=your-turn-key-secret
 ```
 ثم:
 ```bash
