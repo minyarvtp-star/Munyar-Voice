@@ -37,7 +37,7 @@ export default {
     const data=await joined.json();
     return json({room,data},201);
    }
-   const match=url.pathname.match(/^\/api\/rooms\/([a-f0-9]{32})\/(snapshot|join|heartbeat|leave|chat|moderate|hand|publish|subscribe|renegotiate|report)$/);
+   const match=url.pathname.match(/^\/api\/rooms\/([a-f0-9]{32})\/(snapshot|join|heartbeat|leave|chat|moderate|hand|publish|subscribe|renegotiate|report|turn)$/);
    if(match){
     const [,id,action]=match;
     const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
@@ -96,6 +96,7 @@ export class VoiceRoom {
    if(path==="/subscribe"&&req.method==="POST")return this.subscribe(member,await req.json());
    if(path==="/renegotiate"&&req.method==="POST")return this.renegotiate(member,await req.json());
    if(path==="/report"&&req.method==="POST")return this.report(member,await req.json());
+   if(path==="/turn"&&req.method==="POST")return this.turnCredentials();
    return fail(404,"NOT_FOUND","العملية غير موجودة.");
   }catch(e){return fail(500,"ROOM_ERROR","تعذّر تنفيذ العملية داخل الغرفة.");}
  }
@@ -156,6 +157,7 @@ export class VoiceRoom {
   else return fail(400,"ACTION_INVALID","إجراء الإدارة غير صالح.");
   await this.save();await this.updateDirectory();return json({ok:true});
  }
+ async turnCredentials(){if(!this.env.TURN_KEY_ID||!this.env.TURN_KEY_API_TOKEN)return json({iceServers:[{urls:"stun:stun.cloudflare.com:3478"}],turnAvailable:false});const response=await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/"+encodeURIComponent(this.env.TURN_KEY_ID)+"/credentials/generate-ice-servers",{method:"POST",headers:{authorization:"Bearer "+this.env.TURN_KEY_API_TOKEN,"content-type":"application/json"},body:JSON.stringify({ttl:3600})});if(!response.ok)return fail(502,"TURN_CREDENTIALS_FAILED","تعذّر تجهيز اتصال الشبكات المقيدة.");return json({...await response.json(),turnAvailable:true});}
  async report(member,body){const reason=String(body.reason||"").trim().slice(0,300);if(!reason)return fail(400,"REPORT_INVALID","اكتب سبب البلاغ.");this.room.reports.push({from:member.id,reason,at:Date.now()});this.room.reports=this.room.reports.slice(-50);await this.save();return json({ok:true});}
  async closeMember(m){for(const sid of [m.producerSession,m.consumerSession]){if(!sid)continue;try{const info=await this.sfu("/sessions/"+sid);const tracks=(info.tracks||[]).filter(t=>t.location==="local"&&t.mid).map(t=>({mid:t.mid}));if(tracks.length)await this.sfu("/sessions/"+sid+"/tracks/close",{method:"PUT",body:JSON.stringify({tracks,force:true})});}catch{}}}
  async leave(member){if(member.role==="owner"){for(const other of [...this.room.members])await this.closeMember(other);this.room.members=[];this.room.ended=true;await this.state.storage.put("room",this.room);await this.state.storage.setAlarm(Date.now()+300000);await this.updateDirectory();return json({ok:true,terminated:true});}await this.closeMember(member);this.room.members=this.room.members.filter(m=>m.id!==member.id);if(!this.room.members.length){this.room.ended=true;await this.state.storage.put("room",this.room);await this.state.storage.setAlarm(Date.now()+300000);await this.updateDirectory();}else{await this.save();await this.updateDirectory();}return json({ok:true});}
