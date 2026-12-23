@@ -64,7 +64,7 @@ export class RoomDirectory {
    return json(Object.values(rooms).filter(r=>!r.isPrivate&&r.participants>0).sort((a,b)=>b.participants-a.participants));
   }
   if(url.pathname==="/create"&&req.method==="POST"){
-   const room=await req.json();const ip=req.headers.get("x-client-ip")||"unknown";const now=Date.now();const rates=await this.state.storage.get("createRates")||{};const recent=(rates[ip]||[]).filter(t=>t>now-600000);if(recent.length>=5)return fail(429,"ROOM_CREATE_RATE_LIMIT","أنشأت غرفاً كثيرة خلال وقت قصير. حاول بعد قليل.");recent.push(now);rates[ip]=recent;for(const key of Object.keys(rates))if(!rates[key].some(t=>t>now-600000))delete rates[key];await this.state.storage.put("createRates",rates);const rooms=await this.state.storage.get("rooms")||{};
+   const room=await req.json();const ip=await sha(req.headers.get("x-client-ip")||"unknown");const now=Date.now();const rates=await this.state.storage.get("createRates")||{};const recent=(rates[ip]||[]).filter(t=>t>now-600000);if(recent.length>=5)return fail(429,"ROOM_CREATE_RATE_LIMIT","أنشأت غرفاً كثيرة خلال وقت قصير. حاول بعد قليل.");recent.push(now);rates[ip]=recent;for(const key of Object.keys(rates))if(!rates[key].some(t=>t>now-600000))delete rates[key];await this.state.storage.put("createRates",rates);const rooms=await this.state.storage.get("rooms")||{};
    rooms[room.id]=room;await this.state.storage.put("rooms",rooms);return json({ok:true});
   }
   if(url.pathname==="/update"&&req.method==="POST"){
