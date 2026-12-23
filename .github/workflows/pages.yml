@@ -15,12 +15,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare static site
+      - name: Validate static app
+        run: |
+          test -f public/index.html
+          test -f public/style.css
+          test -f public/p2p-app.js
+          test -f public/p2p-engine.js
+          test -f public/firebase-config.js
+          node --check public/p2p-app.js
+          node --check public/p2p-engine.js
+      - name: Prepare Pages artifact
         run: |
           mkdir -p _site
           cp -R public/. _site/
-          test -f _site/index.html
-          test -f _site/app.js
+          touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
