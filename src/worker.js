@@ -37,7 +37,7 @@ export default {
     const data=await joined.json();
     return json({room,data},201);
    }
-   const match=url.pathname.match(/^\/api\/rooms\/([a-f0-9]{32})\/(snapshot|join|heartbeat|leave|chat|moderate|hand|publish|unpublish|subscribe|renegotiate|report|turn)$/);
+   const match=url.pathname.match(/^\/api\/rooms\/([a-f0-9]{32})\/(snapshot|join|heartbeat|leave|chat|moderate|hand|publish|unpublish|subscribe|renegotiate|report|turn|ws-ticket|ws)$/);
    if(match){
     const [,id,action]=match;
     const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
@@ -84,6 +84,7 @@ export class VoiceRoom {
    if(path==="/init"&&req.method==="POST")return this.init(await req.json());
    if(!this.room)return fail(404,"ROOM_NOT_FOUND","الغرفة غير موجودة أو انتهت.");
    if(this.room.ended&&path==="/snapshot")return json({ended:true});
+   if(path==="/ws"&&req.method==="GET")return this.openSocket(req);
    if(path==="/snapshot"&&req.method==="GET")return this.snapshot(req);
    if(path==="/join-owner"&&req.method==="POST")return this.join(await req.json(),"internal",true);
    if(path==="/join"&&req.method==="POST")return this.join(await req.json(),req.headers.get("cf-connecting-ip")||"unknown",false);
@@ -91,6 +92,7 @@ export class VoiceRoom {
    const member=await this.member(token);
    if(!member)return fail(401,"MEMBERSHIP_REQUIRED","انتهت صلاحية عضويتك. ادخل الغرفة مجدداً.");
    if(path==="/heartbeat"&&req.method==="POST"){member.lastSeen=Date.now();await this.save();return this.snapshot(req);}
+   if(path==="/ws-ticket"&&req.method==="POST")return this.createSocketTicket(member);
    if(path==="/leave"&&req.method==="POST")return this.leave(member);
    if(path==="/chat"&&req.method==="POST")return this.chat(member,await req.json());
    if(path==="/moderate"&&req.method==="POST")return this.moderate(member,await req.json());
@@ -105,9 +107,15 @@ export class VoiceRoom {
   }catch(e){return fail(500,"ROOM_ERROR","تعذّر تنفيذ العملية داخل الغرفة.");}
  }
  async init(room){if(this.room)return fail(409,"ROOM_EXISTS","الغرفة موجودة.");this.room={...room,members:[],messages:[],reports:[],banned:[],ended:false};await this.save();return json({ok:true});}
- async save(){await this.state.storage.put("room",this.room);const next=this.room.members.length?Date.now()+60000:null;if(next)await this.state.storage.setAlarm(next);else await this.state.storage.deleteAlarm();}
+ async save(){await this.state.storage.put("room",this.room);const next=this.room.members.length?Date.now()+60000:null;if(next)await this.state.storage.setAlarm(next);else await this.state.storage.deleteAlarm();this.broadcast();}
  async member(token){if(!token||token.length<32)return null;const hash=await sha(token);return this.room.members.find(m=>m.tokenHash===hash)||null;}
- async snapshot(req){const token=req.headers.get("x-member-token")||"";const self=await this.member(token);if(!self)return fail(401,"MEMBERSHIP_REQUIRED","يلزم الانضمام إلى الغرفة أولاً.");return json({room:{id:this.room.id,name:this.room.name,topic:this.room.topic,type:this.room.type,isPrivate:this.room.isPrivate},participants:this.room.members.map(({tokenHash,producerSession,consumerSession,subscribed,...m})=>m),messages:this.room.messages,reports:["owner","moderator"].includes(self.role)?this.room.reports:[],voiceConfigured:!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN),selfId:self?.id||null,ended:this.room.ended});}
+ async snapshot(req){const token=req.headers.get("x-member-token")||"";const self=await this.member(token);if(!self)return fail(401,"MEMBERSHIP_REQUIRED","يلزم الانضمام إلى الغرفة أولاً.");return json(this.buildSnapshot(self.id));}
+ buildSnapshot(memberId){if(!this.room||this.room.ended)return {ended:true};const self=this.room.members.find(m=>m.id===memberId);if(!self)return {removed:true};return {room:{id:this.room.id,name:this.room.name,topic:this.room.topic,type:this.room.type,isPrivate:this.room.isPrivate},participants:this.room.members.map(({id,name,role,muted,raisedHand,published})=>({id,name,role,muted,raisedHand,published})),messages:this.room.messages,reports:["owner","moderator"].includes(self.role)?this.room.reports:[],voiceConfigured:!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN),selfId:self.id,ended:false};}
+ async createSocketTicket(member){const ticket=randomId(24);const now=Date.now();const tickets=this.room.wsTickets||{};for(const key of Object.keys(tickets))if(tickets[key].expires<now)delete tickets[key];tickets[await sha(ticket)]={memberId:member.id,expires:now+30000};this.room.wsTickets=tickets;await this.state.storage.put("room",this.room);return json({ticket,expiresIn:30});}
+ async openSocket(req){if(req.headers.get("upgrade")?.toLowerCase()!=="websocket")return fail(426,"WEBSOCKET_REQUIRED","يلزم اتصال WebSocket.");const ticket=new URL(req.url).searchParams.get("ticket")||"";const key=await sha(ticket);const tickets=this.room.wsTickets||{};const record=tickets[key];if(!record||record.expires<Date.now())return fail(401,"WS_TICKET_INVALID","انتهت صلاحية رابط الاتصال.");delete tickets[key];this.room.wsTickets=tickets;const member=this.room.members.find(m=>m.id===record.memberId);if(!member)return fail(401,"MEMBERSHIP_REQUIRED","العضوية غير موجودة.");await this.state.storage.put("room",this.room);const pair=new WebSocketPair();const [client,server]=Object.values(pair);server.serializeAttachment({memberId:member.id});this.state.acceptWebSocket(server);server.send(JSON.stringify(this.buildSnapshot(member.id)));return new Response(null,{status:101,webSocket:client});}
+ webSocketMessage(ws,message){const task=this.queue.then(()=>this.handleSocketMessage(ws,message));this.queue=task.catch(()=>{});return task;}
+ async handleSocketMessage(ws,message){await this.ready;if(!this.room)return;const attachment=ws.deserializeAttachment();const member=this.room.members.find(m=>m.id===attachment?.memberId);if(!member){try{ws.send(JSON.stringify({removed:true}));ws.close(1008,"membership ended");}catch{}return;}let data;try{data=JSON.parse(typeof message==="string"?message:new TextDecoder().decode(message));}catch{return;}if(data.type==="heartbeat"){member.lastSeen=Date.now();await this.state.storage.put("room",this.room);}}
+ broadcast(){if(!this.room)return;for(const ws of this.state.getWebSockets()){try{const attachment=ws.deserializeAttachment();ws.send(JSON.stringify(this.buildSnapshot(attachment?.memberId)));}catch{}}}
  async join(body,ip="unknown",isOwner=false){
   if(this.room.ended)return fail(410,"ROOM_ENDED","انتهت هذه الغرفة.");
   const token=String(body.memberToken||"");if(token.length<32)return fail(400,"TOKEN_INVALID","رمز العضوية غير صالح.");
