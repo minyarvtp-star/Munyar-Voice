@@ -1,36 +1,6 @@
 {
   "rules": {
     ".read": false,
-    ".write": false,
-    "rooms": {
-      ".indexOn": [
-        "createdAt",
-        "isPrivate"
-      ],
-      "$roomId": {
-        ".read": "auth != null && (!data.child('isPrivate').val() || data.child('members').child(auth.uid).exists())",
-        ".write": "auth != null && ((!data.exists() && newData.child('ownerId').val() === auth.uid && newData.child('members').child(auth.uid).exists()) || (data.child('ownerId').val() === auth.uid && newData.child('ownerId').val() === auth.uid))",
-        "members": {
-          "$uid": {
-            ".write": "auth != null && (auth.uid === $uid || data.parent().parent().child('ownerId').val() === auth.uid)",
-            ".validate": "newData.hasChildren(['name','joinedAt','role']) && newData.child('name').isString() && newData.child('name').val().length <= 24"
-          }
-        },
-        "messages": {
-          "$messageId": {
-            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !data.exists()",
-            ".validate": "newData.hasChildren(['uid','name','text','createdAt']) && newData.child('uid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length <= 500"
-          }
-        },
-        "signals": {
-          "$toUid": {
-            ".read": "auth != null && auth.uid === $toUid",
-            "$signalId": {
-              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !data.exists() && newData.child('from').val() === auth.uid"
-            }
-          }
-        }
-      }
-    }
+    ".write": false
   }
 }
