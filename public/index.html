@@ -4,18 +4,19 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090d19"><meta name="description" content="MUNYAR VOICE — غرف صوتية تجمع الأصدقاء.">
 <title>MUNYAR VOICE</title>
-<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 </head>
 <body>
-<header class="top"><a class="brand" href="/"><span class="brand-icon">♬</span><span><b>MUNYAR VOICE</b><small>YOUR VOICE · YOUR WORLD</small></span></a><div class="top-right"><span id="apiState" class="api-state">جارٍ الاتصال…</span><button class="profile" id="profileButton"><span id="avatar">م</span><span id="displayLabel">ضيف</span></button></div></header>
+<header class="top"><a class="brand" href="./"><span class="brand-icon"><i data-lucide="audio-lines"></i></span><span><b>MUNYAR VOICE</b><small>YOUR VOICE · YOUR WORLD</small></span></a><div class="top-right"><span id="apiState" class="api-state">جارٍ الاتصال…</span><button class="profile" id="profileButton"><span id="avatar">م</span><span id="displayLabel">ضيف</span></button></div></header>
 <main class="wrap">
 <section id="lobby">
-<div class="hero"><div><span class="eyebrow">✦ مساحتك تبدأ بصوتك</span><h1>صوتك يوصل…<br><em>وأصحابك أقرب</em></h1><p>ادخل غرفتك المفضلة، شارك الحديث، واصنع لحظات تستحق التذكر.</p></div><button class="primary large" id="createOpen">＋ أنشئ غرفتك</button></div>
-<div class="metrics"><div><b id="roomCount">—</b><span>غرف متاحة</span></div><div><b>30</b><span>مشارك كحد أقصى</span></div><div><b>LIVE</b><span>تواصل مباشر</span></div></div>
-<div class="section-head"><div><span class="eyebrow">اكتشف مجتمعنا</span><h2>الغرف النشطة</h2></div><div class="filters"><input id="roomSearch" class="room-search" placeholder="ابحث عن غرفة…"><button class="filter active" data-type="all">الكل</button><button class="filter" data-type="chat">سوالف</button><button class="filter" data-type="music">موسيقى</button><button class="filter" data-type="games">ألعاب</button></div></div>
+<div class="hero"><div><span class="eyebrow"><i data-lucide="sparkles"></i> مساحتك تبدأ بصوتك</span><h1>صوتك يوصل…<br><em>وأصحابك أقرب</em></h1><p>ادخل غرفتك المفضلة، شارك الحديث، واصنع لحظات تستحق التذكر.</p></div><button class="primary large" id="createOpen"><i data-lucide="plus"></i> أنشئ غرفتك</button></div>
+<div class="metrics"><div><b id="roomCount">—</b><span>غرف متاحة</span></div><div><b>6</b><span>مشارك كحد أقصى</span></div><div><b>LIVE</b><span>تواصل مباشر</span></div></div>
+<div class="section-head"><div><span class="eyebrow">اكتشف مجتمع منيار</span><h2>الغرف العامة النشطة</h2><p class="discover-caption">تصفّح الجلسات المباشرة وانضم إلى أصدقائك بنقرة واحدة.</p></div><div class="filters"><input id="roomSearch" class="room-search" placeholder="ابحث عن غرفة…"><button class="filter active" data-type="all">الكل</button><button class="filter" data-type="chat">سوالف</button><button class="filter" data-type="music">موسيقى</button><button class="filter" data-type="games">ألعاب</button></div></div>
 <div id="rooms" class="room-grid"><div class="loading">نبحث عن غرف نشطة…</div></div>
 </section>
 <section id="roomScreen" class="hidden">
@@ -23,15 +24,20 @@
 <div class="room-heading"><div><span class="eyebrow">MUNYAR VOICE ROOM</span><h1 id="activeRoomName">اسم الغرفة</h1><p id="activeRoomTopic"></p></div><span class="room-category" id="activeRoomType">دردشة</span></div>
 <div id="voiceNotice" class="notice hidden"></div>
 <div class="room-layout">
-<div class="stage-panel"><div class="panel-title"><h3>المتواجدون</h3><span id="participantCount">0 مشارك</span></div><div id="participants" class="participants"></div><div class="controls"><button id="micToggle" class="control mic" disabled><span>🎙</span><b>الميكروفون</b></button><button id="handToggle" class="control"><span>✋</span><b>رفع اليد</b></button><button id="reportRoom" class="control"><span>⚑</span><b>إبلاغ</b></button><button id="viewReports" class="control hidden"><span>▤</span><b>البلاغات</b></button><button id="leaveRoom" class="control leave"><span>↗</span><b>مغادرة</b></button></div><p class="hint" id="connectionStatus">بانتظار تهيئة الاتصال الصوتي…</p></div>
-<aside class="chat-panel"><div class="panel-title"><h3>المحادثة</h3><span>رسائل مؤقتة</span></div><div id="chatMessages" class="chat-messages"></div><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="500" placeholder="اكتب رسالة…" autocomplete="off"><button class="primary" aria-label="إرسال">➤</button></form></aside>
+<div class="stage-panel"><div class="panel-title"><h3>المتواجدون</h3><span id="participantCount">0 مشارك</span></div><div id="participants" class="participants"></div><div class="controls"><button id="micToggle" class="control mic" disabled><i data-lucide="mic"></i><b>الميكروفون</b></button><button id="audioUnlock" class="control"><i data-lucide="volume-2"></i><b>تشغيل الصوت</b></button><button id="handToggle" class="control"><i data-lucide="hand"></i><b>رفع اليد</b></button><button id="reportRoom" class="control"><i data-lucide="flag"></i><b>إبلاغ</b></button><button id="viewReports" class="control hidden"><i data-lucide="clipboard-list"></i><b>البلاغات</b></button><button id="leaveRoom" class="control leave"><i data-lucide="log-out"></i><b>مغادرة</b></button></div><p class="hint" id="connectionStatus">بانتظار تهيئة الاتصال الصوتي…</p></div>
+<aside class="chat-panel"><div class="panel-title"><h3>المحادثة</h3><span>رسائل مؤقتة</span></div><div id="chatMessages" class="chat-messages"></div><div id="emojiPicker" class="emoji-picker hidden" aria-label="اختيار إيموجي"><button type="button">😀</button><button type="button">😂</button><button type="button">😍</button><button type="button">🥰</button><button type="button">🔥</button><button type="button">❤️</button><button type="button">👏</button><button type="button">👍</button><button type="button">🎉</button><button type="button">😎</button><button type="button">🥳</button><button type="button">🙏</button><button type="button">💯</button><button type="button">🤝</button><button type="button">😢</button><button type="button">🙌</button></div><form id="chatForm" class="chat-form"><button type="button" id="emojiToggle" class="emoji-toggle" aria-label="إرسال إيموجي">☺</button><input id="chatInput" maxlength="500" placeholder="اكتب رسالة…" autocomplete="off"><button class="primary" aria-label="إرسال">➤</button></form></aside>
 </div>
 </section>
 </main>
-<footer class="legal-links"><a href="/privacy.html">سياسة الخصوصية</a><a href="/terms.html">شروط الاستخدام</a></footer>
-<nav class="bottom-nav"><a class="selected" href="/" id="homeNav"><span>⌂</span>الرئيسية</a><button id="discoverNav"><span>⌕</span>اكتشف</button><button id="navCreate"><span>⊕</span>إنشاء</button><button id="navProfile"><span>◉</span>حسابي</button></nav>
-<div id="createDialog" class="overlay hidden"><form class="dialog" id="createForm"><button type="button" class="close" data-close>×</button><span class="eyebrow">ابدأ مساحتك الخاصة</span><h2>إنشاء غرفة</h2><label>اسم الغرفة<input name="name" maxlength="48" required placeholder="مثلاً: سهرات الأصدقاء"></label><label>وصف الغرفة<input name="topic" maxlength="90" placeholder="عن ماذا سنتحدث اليوم؟"></label><label>التصنيف<select name="type"><option value="chat">سوالف ودردشة</option><option value="music">موسيقى وطرب</option><option value="games">ألعاب وتحديات</option></select></label><label class="check"><input name="isPrivate" type="checkbox" id="privateCheck"> غرفة خاصة برمز دخول</label><label id="pinWrap" class="hidden">رمز الدخول (4–8 أرقام)<input name="pin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="••••"></label><button class="primary full" type="submit">إنشاء ودخول الغرفة</button><p class="fine">الغرف والرسائل مؤقتة، ولا يتم تسجيل الصوت.</p></form></div>
+<footer class="legal-links"><a href="./privacy.html">سياسة الخصوصية</a><a href="./terms.html">شروط الاستخدام</a></footer>
+<nav class="bottom-nav"><a class="selected" href="./" id="homeNav"><i data-lucide="house"></i>الرئيسية</a><button id="discoverNav"><i data-lucide="compass"></i>اكتشف</button><button id="navCreate"><i data-lucide="plus-circle"></i>إنشاء</button><button id="navProfile"><i data-lucide="user-round"></i>حسابي</button></nav>
+<div id="createDialog" class="overlay hidden"><form class="dialog" id="createForm"><button type="button" class="close" data-close>×</button><span class="eyebrow">ابدأ مساحتك الخاصة</span><h2>إنشاء غرفة</h2><label>اسم الغرفة<input name="name" maxlength="48" required placeholder="مثلاً: سهرات الأصدقاء"></label><label>وصف الغرفة<input name="topic" maxlength="90" placeholder="عن ماذا سنتحدث اليوم؟"></label><label>التصنيف<select name="type"><option value="chat">سوالف ودردشة</option><option value="music">موسيقى وطرب</option><option value="games">ألعاب وتحديات</option></select></label><p class="fine room-visibility-note"><i data-lucide="globe-2"></i> هذه الغرفة عامة وستظهر للمستخدمين في صفحة اكتشف.</p><button class="primary full" type="submit">إنشاء ودخول الغرفة</button><p class="fine">الغرف والرسائل مؤقتة، ولا يتم تسجيل الصوت.</p></form></div>
 <div id="nameDialog" class="overlay hidden"><form class="dialog" id="nameForm"><span class="eyebrow">أهلاً بك في عالم منيار</span><h2>كيف نُناديك؟</h2><label>اسم العرض<input name="displayName" maxlength="24" required placeholder="اكتب اسماً مستعاراً"></label><button class="primary full">متابعة</button><p class="fine">لا نطلب اسمك الحقيقي أو رقم هاتفك.</p></form></div>
 <div id="toast" class="toast"></div>
-<script src="/app.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
+<script src="./firebase-config.js" defer></script>
+<script src="./p2p-engine.js" defer></script>
+<script src="./p2p-app.js" defer></script>
 </body></html>
