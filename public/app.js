@@ -25,6 +25,7 @@ async function startPublishing(){
   $("micToggle").disabled=false;$("micToggle").innerHTML="<span>🎙</span><b>الميكروفون</b>";
   $("connectionStatus").textContent="الميكروفون متصل. أنت على المنصة الصوتية.";
  }catch(e){
+  if(active){try{await api("/api/rooms/"+active.id+"/unpublish",{})}catch{}}
   producer?.close();producer=null;localStream?.getTracks().forEach(t=>t.stop());localStream=null;
   $("micToggle").disabled=false;$("micToggle").innerHTML="<span>🎙</span><b>إعادة المحاولة</b>";
   $("connectionStatus").textContent="تعذّر تشغيل الميكروفون: "+e.message;toast(e.message);
