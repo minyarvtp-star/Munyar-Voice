@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast = message => { const node=$("toast"); if(!node)return; node.textContent=message; node.classList.add("show"); clearTimeout(toast.timer); toast.timer=setTimeout(()=>node.classList.remove("show"),2800); };
 const show = (id,visible) => $(id)?.classList.toggle("hidden",!visible);
-let auth, db, user, displayName=sessionStorage.getItem("mv-name")||"", activeRoomId=null, roomMeta=null, roomRef=null, engine=null, membersCache={}, muted=false, handRaised=false, roomsCache=[];
+let auth, db, user, displayName=sessionStorage.getItem("mv-name")||"", activeRoomId=null, roomMeta=null, roomRef=null, engine=null, membersCache={}, moderationCache={}, muted=false, handRaised=false, roomsCache=[];
 const roomPath=id=>"roomData/"+id;
 const memberPath=(id,uid=user.uid)=>roomPath(id)+"/members/"+uid;
 function setStatus(message,ok=false){const el=$("apiState");if(el){el.textContent=message;el.classList.toggle("ok",ok);}}
@@ -59,7 +59,7 @@ function wireUI(){
   if(form.get("isPrivate"))return toast("الغرف الخاصة غير مفعلة في هذه النسخة.");
   const ref=db.ref("publicRooms").push(),id=ref.key,now=Date.now();
   const meta={name,topic,type,ownerId:user.uid,createdAt:now};
-  const data={ownerId:user.uid,createdAt:now,members:{[user.uid]:{name:displayName,role:"owner",joinedAt:now,handRaised:false,mutedByOwner:false}}};
+  const data={ownerId:user.uid,createdAt:now,members:{[user.uid]:{name:displayName,role:"owner",joinedAt:now ,handRaised:false}}};
   try{await db.ref().update({["publicRooms/"+id]:meta,[roomPath(id)]:data});show("createDialog",false);await enterRoom(id,meta,true);}
   catch(error){toast("تعذّر إنشاء الغرفة: "+error.message);console.error(error);}
  };
@@ -96,6 +96,8 @@ async function enterRoom(id,meta,isOwner){
  await roomRef.child("members/"+user.uid).onDisconnect().remove();
  engine=new MunyarP2P(db,user.uid,id,(peer,stream)=>attachAudio(peer,stream),message=>$("connectionStatus").textContent=message);
  roomRef.child("members").on("value",snapshot=>handleMembers(snapshot.val()||{}));
+ if(roomMeta.ownerId===user.uid)roomRef.child("moderation").on("value",snapshot=>{moderationCache=snapshot.val()||{};renderMembers(membersCache);});
+ roomRef.child("moderation/"+user.uid).on("value",snapshot=>applyOwnerMute(snapshot.child("muted").val()===true));
  roomRef.child("messages").limitToLast(80).on("value",snapshot=>renderMessages(snapshot.val()||{}),error=>toast("تعذرت قراءة المحادثة: "+error.message));
  await engine.start();
 }
@@ -108,7 +110,7 @@ function handleMembers(members){
  $("participantCount").textContent=list.length+" مشارك";
  $("participants").innerHTML=list.map(([uid,member])=>{
   const role=uid===roomMeta?.ownerId?"مالك الغرفة":member.role==="moderator"?"مشرف":"مشارك";
-  const actions=isOwner&&uid!==user.uid?'<div class="mod-actions"><button data-mute="'+esc(uid)+'">'+(member.mutedByOwner?"إلغاء الكتم":"كتم")+'</button><button data-kick="'+esc(uid)+'">إخراج</button></div>':"";
+  const actions=isOwner&&uid!==user.uid?'<div class="mod-actions"><button data-mute="'+esc(uid)+'">'+(moderationCache[uid]?.muted?"إلغاء الكتم":"كتم")+'</button><button data-kick="'+esc(uid)+'">إخراج</button></div>':"";
   return '<div class="person '+(member.handRaised?"speaking":"")+'"><div class="person-avatar">'+esc([...(member.name||"?")][0])+'</div><b>'+esc(member.name||"ضيف")+(uid===user.uid?" (أنت)":"")+'</b><small>'+role+(member.handRaised?" · ✋ رافع يده":"")+'</small>'+actions+'</div>';
  }).join("");
  document.querySelectorAll("[data-mute]").forEach(button=>button.onclick=()=>moderateMember(button.dataset.mute,"mute"));
@@ -123,9 +125,10 @@ async function moderateMember(uid,action){
  if(roomMeta?.ownerId!==user.uid)return;
  try{
   if(action==="kick"){if(!confirm("إخراج هذا المشارك من الغرفة؟"))return;await roomRef.child("members/"+uid).remove();}
-  else {const current=membersCache[uid]?.mutedByOwner||false;await roomRef.child("members/"+uid+"/mutedByOwner").set(!current);}
+  else {const current=moderationCache[uid]?.muted||false;await roomRef.child("moderation/"+uid+"/muted").set(!current);}
  }catch(error){toast("تعذّر تنفيذ الإجراء: "+error.message);}
 }
+function applyOwnerMute(isMuted){if(isMuted){muted=true;engine?.setMuted(true);$("micToggle").disabled=true;$("micToggle").classList.add("active");$("micToggle").innerHTML="<span>🔇</span><b>كتم بواسطة الإدارة</b>";}else{$("micToggle").disabled=false;}}
 function renderMessages(messages){
  const ordered=Object.entries(messages).sort((a,b)=>(a[1].createdAt||0)-(b[1].createdAt||0)).slice(-80);
  $("chatMessages").innerHTML=ordered.map(([,m])=>'<div class="message"><b>'+esc(m.name||"ضيف")+'</b><p>'+esc(m.text||"")+'</p><time>'+new Date(m.createdAt||Date.now()).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})+'</time></div>').join("");
