@@ -37,6 +37,14 @@
             }
           }
         },
+        "moderation": {
+          ".read": "auth != null && auth.uid === root.child('roomData').child($roomId).child('ownerId').val()",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || auth.uid === root.child('roomData').child($roomId).child('ownerId').val())",
+            ".write": "auth != null && auth.uid === root.child('roomData').child($roomId).child('ownerId').val()",
+            ".validate": "!newData.exists() || (newData.child('muted').isBoolean())"
+          }
+        },
         "reports": {
           ".read": "auth != null && root.child('roomData').child($roomId).child('ownerId').val() === auth.uid",
           "$reportId": {
