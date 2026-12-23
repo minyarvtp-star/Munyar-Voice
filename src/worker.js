@@ -113,7 +113,7 @@ export class VoiceRoom {
   const hash=await sha(token);if(this.room.banned.includes(hash))return fail(403,"BANNED","لا يمكنك دخول هذه الغرفة.");
   if(this.room.isPrivate&&!isOwner){const pin=String(body.pin||"");const ipKey=await sha(ip);const attempts=this.room.pinAttempts||{};const now=Date.now();const recent=(attempts[ipKey]||[]).filter(t=>t>now-900000);if(recent.length>=8)return fail(429,"PIN_RATE_LIMIT","محاولات كثيرة لرمز الدخول. حاول بعد 15 دقيقة.");if(await sha(pin)!==this.room.pinHash){recent.push(now);attempts[ipKey]=recent;this.room.pinAttempts=attempts;await this.save();return fail(403,"PIN_INVALID","رمز الغرفة غير صحيح.");}delete attempts[ipKey];this.room.pinAttempts=attempts;}
   let member=this.room.members.find(m=>m.tokenHash===hash);
-  if(member){const now=Date.now();if(member.lastReconnectAt&&now-member.lastReconnectAt<5000)return fail(429,"RECONNECT_RATE_LIMIT","انتظر قليلاً قبل إعادة الاتصال.");member.lastReconnectAt=now;await this.closeMember(member);member.producerSession=null;member.consumerSession=null;if(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN){member.producerSession=await this.newSfuSession();member.consumerSession=await this.newSfuSession();}member.published=false;member.subscribed=[];member.lastSeen=Date.now();await this.save();return json({participantId:member.id,role:member.role,voiceConfigured:!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN)});}
+  if(member){const now=Date.now();if(member.lastReconnectAt&&now-member.lastReconnectAt<5000)return fail(429,"RECONNECT_RATE_LIMIT","انتظر قليلاً قبل إعادة الاتصال.");member.lastReconnectAt=now;await this.closeMember(member);member.producerSession=null;member.consumerSession=null;if(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN){member.producerSession=await this.newSfuSession();member.consumerSession=await this.newSfuSession();}member.published=false;member.subscribed=[];member.pendingSubscriptions=[];member.lastSeen=Date.now();await this.save();return json({participantId:member.id,role:member.role,voiceConfigured:!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN)});}
   if(this.room.members.length>=30)return fail(409,"ROOM_FULL","الغرفة وصلت للحد الأقصى (30 مشاركاً).");
   const voiceConfigured=!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN);
   let producerSession=null,consumerSession=null;
@@ -136,17 +136,16 @@ export class VoiceRoom {
  }
  async subscribe(member,body){
   if(!member.consumerSession)return fail(503,"VOICE_NOT_CONFIGURED","خدمة الصوت لم تُربط بعد.");
-  const wanted=this.room.members.filter(m=>m.id!==member.id&&m.published&&!member.subscribed.includes(m.id));
+  if(member.pendingSubscriptions?.length)return fail(409,"SUBSCRIPTION_PENDING","أكمل تهيئة الصوت الحالية أولاً.");const wanted=this.room.members.filter(m=>m.id!==member.id&&m.published&&!member.subscribed.includes(m.id));
   if(!wanted.length)return json({empty:true});
   const tracks=wanted.map(m=>({location:"remote",sessionId:m.producerSession,trackName:"audio"}));
   const result=await this.sfu("/sessions/"+member.consumerSession+"/tracks/new",{method:"POST",body:JSON.stringify({tracks})});if(!result.sessionDescription||result.sessionDescription.type!=="offer")return fail(502,"SFU_OFFER_MISSING","لم يصل عرض الاتصال من خادم الصوت.");
-  for(const m of wanted)member.subscribed.push(m.id);
-  await this.save();
+  member.pendingSubscriptions=wanted.map(m=>m.id);await this.save();
   return json({empty:false,sessionDescription:result.sessionDescription||null,subscribed:wanted.map(m=>m.id)});
  }
  async renegotiate(member,body){
   const answer=body.sessionDescription;if(!member.consumerSession||!answer||answer.type!=="answer"||!answer.sdp)return fail(400,"ANSWER_INVALID","إجابة الاتصال غير صالحة.");
-  await this.sfu("/sessions/"+member.consumerSession+"/renegotiate",{method:"PUT",body:JSON.stringify({sessionDescription:answer})});
+  await this.sfu("/sessions/"+member.consumerSession+"/renegotiate",{method:"PUT",body:JSON.stringify({sessionDescription:answer})});member.subscribed=[...new Set([...(member.subscribed||[]),...(member.pendingSubscriptions||[])])];member.pendingSubscriptions=[];await this.save();
   return json({ok:true});
  }
  async chat(member,body){const message=String(body.message||"").trim();if(!message||message.length>500)return fail(400,"MESSAGE_INVALID","الرسالة فارغة أو طويلة.");const now=Date.now();if(member.lastMessageAt&&now-member.lastMessageAt<900)return fail(429,"CHAT_RATE_LIMIT","أرسل الرسائل بوتيرة أبطأ.");member.lastMessageAt=now;this.room.messages.push({id:randomId(5),participantId:member.id,name:member.name,text:message,at:Date.now()});this.room.messages=this.room.messages.slice(-80);await this.save();return json({ok:true});}
