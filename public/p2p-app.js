@@ -106,7 +106,9 @@ async function enterRoom(id,meta,isOwner){
  await engine.start();
 }
 function attachAudio(peer,stream){
- let audio=$("audio-"+peer);if(!audio){audio=document.createElement("audio");audio.id="audio-"+peer;audio.autoplay=true;audio.playsInline=true;audio.setAttribute("playsinline","");document.body.appendChild(audio);}
+ let audio=$("audio-"+peer);
+ if(!stream){if(audio){audio.pause();audio.srcObject=null;audio.remove();}return;}
+ if(!audio){audio=document.createElement("audio");audio.id="audio-"+peer;audio.autoplay=true;audio.playsInline=true;audio.setAttribute("playsinline","");document.body.appendChild(audio);}
  audio.srcObject=stream;audio.play().catch(()=>{show("voiceNotice",true);$("voiceNotice").textContent="قد يحتاج تشغيل الصوت إلى لمسة على الشاشة بعد دخول الغرفة.";});
 }
 function handleMembers(members){
