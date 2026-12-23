@@ -1,0 +1,15 @@
+{
+  "name": "munyar-voice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "node --check src/worker.js && node scripts/check-config.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.55.0"
+  },
+  "engines": { "node": ">=22.12.0" }
+}
