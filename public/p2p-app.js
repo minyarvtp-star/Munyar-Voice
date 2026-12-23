@@ -140,12 +140,12 @@ function attachAudio(peer,stream){
  audio.srcObject=stream;audio.play().catch(()=>{show("voiceNotice",true);$("voiceNotice").textContent="قد يحتاج تشغيل الصوت إلى لمسة على الشاشة بعد دخول الغرفة.";});
 }
 function handleMembers(members){
- membersCache=members;const list=Object.entries(members),isOwner=roomMeta?.ownerId===user.uid;
+ membersCache=members;const list=Object.entries(members).sort(([ua,ma],[ub,mb])=>{const rank=(id,m)=>id===roomMeta?.ownerId?0:m.role==="moderator"?1:m.role==="speaker"?2:3;return rank(ua,ma)-rank(ub,mb)||(ma.joinedAt||0)-(mb.joinedAt||0);}),isOwner=roomMeta?.ownerId===user.uid;
  $("participantCount").textContent=list.length+" مشارك";
  $("participants").innerHTML=list.map(([uid,member])=>{
   const role=uid===roomMeta?.ownerId?"مالك الغرفة":member.role==="moderator"?"مشرف":"مشارك";
   const actions=isOwner&&uid!==user.uid?'<div class="mod-actions"><button data-mute="'+esc(uid)+'">'+(moderationCache[uid]?.muted?"إلغاء الكتم":"كتم")+'</button><button data-kick="'+esc(uid)+'">إخراج</button></div>':"";
-  return '<div class="person '+(member.handRaised?"speaking":"")+'"><div class="person-avatar">'+esc([...(member.name||"?")][0])+'</div><b>'+esc(member.name||"ضيف")+(uid===user.uid?" (أنت)":"")+'</b><small>'+role+(member.handRaised?" · ✋ رافع يده":"")+'</small>'+actions+'</div>';
+  return '<div class="person '+(member.handRaised?"hand-raised":"")+'"><div class="person-avatar">'+esc([...(member.name||"?")][0])+'</div><b>'+esc(member.name||"ضيف")+(uid===user.uid?" (أنت)":"")+'</b><small>'+role+(member.handRaised?" · ✋ رافع يده":"")+'</small>'+actions+'</div>';
  }).join("");
  document.querySelectorAll("[data-mute]").forEach(button=>button.onclick=()=>moderateMember(button.dataset.mute,"mute"));
  document.querySelectorAll("[data-kick]").forEach(button=>button.onclick=()=>moderateMember(button.dataset.kick,"kick"));
