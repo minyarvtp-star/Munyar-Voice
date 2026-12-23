@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast = message => { const node=$("toast"); if(!node)return; node.textContent=message; node.classList.add("show"); clearTimeout(toast.timer); toast.timer=setTimeout(()=>node.classList.remove("show"),2800); };
 const show = (id,visible) => $(id)?.classList.toggle("hidden",!visible);
+const refreshIcons = () => window.lucide?.createIcons?.();
 let auth, db, user, displayName=sessionStorage.getItem("mv-name")||"", activeRoomId=null, roomMeta=null, roomRef=null, engine=null, membersCache={}, moderationCache={}, muted=false, handRaised=false, roomsCache=[];
 const roomPath=id=>"roomData/"+id;
 const memberPath=(id,uid=user.uid)=>roomPath(id)+"/members/"+uid;
@@ -11,13 +12,14 @@ function setStatus(message,ok=false){const el=$("apiState");if(el){el.textConten
 function paintProfile(){ $("displayLabel").textContent=displayName||"ضيف"; $("avatar").textContent=[...(displayName||"م")][0]; }
 function askName(){ if(displayName)return Promise.resolve(true); show("nameDialog",true); return new Promise(resolve=>{ $("nameForm").onsubmit=e=>{e.preventDefault();const value=new FormData(e.currentTarget).get("displayName").trim().slice(0,24);if(!value)return;displayName=value;sessionStorage.setItem("mv-name",value);paintProfile();show("nameDialog",false);resolve(true);}; });}
 function categoryName(type){return type==="music"?"موسيقى":type==="games"?"ألعاب":"سوالف";}
-function categoryIcon(type){return type==="music"?"🎼":type==="games"?"🎮":"☕";}
+function categoryIcon(type){return '<i data-lucide="'+(type==="music"?"music-2":type==="games"?"gamepad-2":"messages-square")+'"></i>';}
 function applyFilters(){const query=($("roomSearch").value||"").trim().toLowerCase();const type=document.querySelector(".filter.active")?.dataset.type||"all";document.querySelectorAll(".room-card").forEach(card=>{const matchType=type==="all"||card.dataset.type===type;const matchText=card.textContent.toLowerCase().includes(query);card.style.display=matchType&&matchText?"":"none";});}
 function drawRooms(){
  const list=roomsCache.filter(r=>!r.closedAt);
  $("roomCount").textContent=String(list.length);
  $("rooms").innerHTML=list.length?list.map(r=>'<article class="room-card" data-type="'+esc(r.type)+'"><div class="room-card-top"><span class="room-icon">'+categoryIcon(r.type)+'</span><span class="api-state ok"><i class="live-dot"></i>متاحة</span></div><h3>'+esc(r.name)+'</h3><p>'+esc(r.topic||"مساحة جديدة")+'</p><div class="room-meta"><span>♙ غرفة مباشرة</span><span>'+categoryName(r.type)+'</span></div><button class="join" data-room="'+esc(r.id)+'">دخول الغرفة ←</button></article>').join(""):'<div class="empty">لا توجد غرف نشطة الآن. كن أول من ينشئ غرفة.</div>';
  document.querySelectorAll("[data-room]").forEach(button=>button.addEventListener("click",()=>joinRoom(button.dataset.room)));
+ refreshIcons();
  applyFilters();
 }
 async function sweepStaleRooms(){
@@ -76,19 +78,25 @@ function wireUI(){
 }
 async function joinRoom(id){
  if(!(await askName()))return;
+ if(activeRoomId)return toast("غادر الغرفة الحالية أولاً.");
  try{
-  const [metaSnap,ownerSnap,membersSnap]=await Promise.all([
+  const [metaSnap,membersSnap]=await Promise.all([
    db.ref("publicRooms/"+id).once("value"),
-   db.ref(roomPath(id)+"/ownerId").once("value"),
    db.ref(roomPath(id)+"/members").once("value")
   ]);
-  if(!metaSnap.exists()||!ownerSnap.exists())throw new Error("الغرفة غير موجودة أو انتهت.");
-  const meta=metaSnap.val(),ownerId=ownerSnap.val(),members=membersSnap.val()||{};
-  if(members[user.uid])return enterRoom(id,meta,ownerId===user.uid);
+  if(!metaSnap.exists())throw new Error("الغرفة غير موجودة أو انتهت.");
+  const meta=metaSnap.val(),members=membersSnap.val()||{};
+  if(!meta.ownerId)throw new Error("بيانات مالك الغرفة غير مكتملة. حدّث الصفحة أو أعد إنشاء الغرفة.");
+  if(members[user.uid])return enterRoom(id,meta);
   if(Object.keys(members).length>=6)throw new Error("الغرفة ممتلئة حالياً (الحد 6 مشاركين).");
-  await db.ref(memberPath(id)).set({name:displayName,role:"speaker",joinedAt:Date.now(),handRaised:false});
-  await enterRoom(id,meta,false);
- }catch(error){toast(error.message||"تعذّر دخول الغرفة.");}
+  await db.ref(memberPath(id)).set({name:displayName,role:"speaker",joinedAt:firebase.database.ServerValue.TIMESTAMP,handRaised:false});
+  await enterRoom(id,meta);
+ }catch(error){
+  console.error("joinRoom failed",error);
+  const reason=String(error?.message||"");
+  if(reason.includes("PERMISSION_DENIED")||reason.includes("permission_denied"))toast("رفضت قواعد Firebase دخولك. انشر أحدث قواعد قاعدة البيانات الموجودة في مجلد firebase بالمستودع.");
+  else toast(reason||"تعذّر دخول الغرفة. حاول تحديث الصفحة.");
+ }
 }
 async function enterRoom(id,meta,isOwner){
  activeRoomId=id;roomMeta=meta;roomRef=db.ref(roomPath(id));membersCache={};muted=false;handRaised=false;
@@ -122,6 +130,7 @@ function handleMembers(members){
  document.querySelectorAll("[data-mute]").forEach(button=>button.onclick=()=>moderateMember(button.dataset.mute,"mute"));
  document.querySelectorAll("[data-kick]").forEach(button=>button.onclick=()=>moderateMember(button.dataset.kick,"kick"));
  show("viewReports",isOwner);
+ refreshIcons();
  const self=members[user.uid];
  if(!self){if(activeRoomId)leaveRoom(true);return;}
 
