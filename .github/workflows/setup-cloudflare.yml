@@ -46,15 +46,6 @@ jobs:
           echo "SFU_APP_SECRET=$SFU_APP_SECRET" >> "$GITHUB_OUTPUT"
           echo "TURN_KEY_ID=$TURN_KEY_ID" >> "$GITHUB_OUTPUT"
           echo "TURN_KEY_SECRET=$TURN_KEY_SECRET" >> "$GITHUB_OUTPUT"
-      - name: Save non-secret identifiers
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SFU_APP_ID: ${{ steps.create.outputs.SFU_APP_ID }}
-          TURN_KEY_ID: ${{ steps.create.outputs.TURN_KEY_ID }}
-        run: |
-          gh variable set REALTIME_SFU_APP_ID --body "$SFU_APP_ID"
-          gh variable set TURN_KEY_ID --body "$TURN_KEY_ID"
-          gh variable set CLOUDFLARE_DEPLOY_ENABLED --body "true"
       - name: Deploy Worker and static assets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -72,6 +63,15 @@ jobs:
           printf '%s' "$SFU_APP_SECRET" | npx wrangler secret put REALTIME_SFU_BEARER_TOKEN
           printf '%s' "$TURN_KEY_ID" | npx wrangler secret put TURN_KEY_ID
           printf '%s' "$TURN_KEY_SECRET" | npx wrangler secret put TURN_KEY_API_TOKEN
+      - name: Save non-secret identifiers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SFU_APP_ID: ${{ steps.create.outputs.SFU_APP_ID }}
+          TURN_KEY_ID: ${{ steps.create.outputs.TURN_KEY_ID }}
+        run: |
+          gh variable set REALTIME_SFU_APP_ID --body "$SFU_APP_ID"
+          gh variable set TURN_KEY_ID --body "$TURN_KEY_ID"
+          gh variable set CLOUDFLARE_DEPLOY_ENABLED --body "true"
       - name: Setup summary
         run: |
           echo "Cloudflare Realtime SFU and TURN resources created."
