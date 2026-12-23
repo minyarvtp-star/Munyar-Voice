@@ -131,15 +131,15 @@ export class VoiceRoom {
   const sdp=body.sessionDescription;const mid=String(body.mid||"");
   if(!sdp||sdp.type!=="offer"||!sdp.sdp||!mid)return fail(400,"OFFER_INVALID","بيانات الاتصال الصوتي غير صالحة.");
   const result=await this.sfu("/sessions/"+member.producerSession+"/tracks/new",{method:"POST",body:JSON.stringify({sessionDescription:sdp,tracks:[{location:"local",mid,trackName:"audio"}]})});
-  member.published=true;member.lastSeen=Date.now();await this.save();await this.updateDirectory();
-  return json({sessionDescription:result.sessionDescription||null,participantId:member.id});
+  if(!result.sessionDescription||result.sessionDescription.type!=="answer")return fail(502,"SFU_ANSWER_MISSING","لم يكتمل تفاوض الاتصال الصوتي.");member.published=true;member.lastSeen=Date.now();await this.save();await this.updateDirectory();
+  return json({sessionDescription:result.sessionDescription,participantId:member.id});
  }
  async subscribe(member,body){
   if(!member.consumerSession)return fail(503,"VOICE_NOT_CONFIGURED","خدمة الصوت لم تُربط بعد.");
   const wanted=this.room.members.filter(m=>m.id!==member.id&&m.published&&!member.subscribed.includes(m.id));
   if(!wanted.length)return json({empty:true});
   const tracks=wanted.map(m=>({location:"remote",sessionId:m.producerSession,trackName:"audio"}));
-  const result=await this.sfu("/sessions/"+member.consumerSession+"/tracks/new",{method:"POST",body:JSON.stringify({tracks})});
+  const result=await this.sfu("/sessions/"+member.consumerSession+"/tracks/new",{method:"POST",body:JSON.stringify({tracks})});if(!result.sessionDescription||result.sessionDescription.type!=="offer")return fail(502,"SFU_OFFER_MISSING","لم يصل عرض الاتصال من خادم الصوت.");
   for(const m of wanted)member.subscribed.push(m.id);
   await this.save();
   return json({empty:false,sessionDescription:result.sessionDescription||null,subscribed:wanted.map(m=>m.id)});
