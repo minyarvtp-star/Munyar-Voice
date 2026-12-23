@@ -151,3 +151,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 }
 @media(max-width:360px){.participants{grid-template-columns:repeat(2,minmax(0,1fr))}.emoji-picker{grid-template-columns:repeat(6,minmax(0,1fr))}.control{min-height:58px}}
 @media(prefers-reduced-motion:reduce){.person.speaking .person-avatar{animation:none}}
+
+/* Participant hierarchy and hand-raise state. */
+.person.hand-raised .person-avatar{box-shadow:0 0 0 3px #e9c77f99,0 0 20px #e9c77f33}
