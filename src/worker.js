@@ -1,0 +1,159 @@
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+const fail = (status, code, message) => json({ error: { code, message } }, status);
+const randomId = (n = 12) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => x.toString(16).padStart(2,"0")).join("");
+const sha = async value => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))].map(x=>x.toString(16).padStart(2,"0")).join("");
+const readBody = async req => { const len = Number(req.headers.get("content-length") || 0); if(len > 65536) throw new Error("BODY_TOO_LARGE"); return req.json(); };
+const sameOrigin = req => { const origin=req.headers.get("origin"); if(origin && origin !== new URL(req.url).origin) return false; if(req.headers.get("sec-fetch-site")==="cross-site") return false; return true; };
+const validRoom = s => typeof s==="string" && /^[a-z0-9][a-z0-9-]{5,31}$/.test(s);
+
+export default {
+ async fetch(request, env) {
+  const url = new URL(request.url);
+  if(!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+  if(!sameOrigin(request)) return fail(403,"ORIGIN_REJECTED","الطلب غير مسموح من مصدر خارجي.");
+  try {
+   if(url.pathname==="/api/health" && request.method==="GET") return json({ok:true,service:"MUNYAR VOICE API",voiceConfigured:!!(env.REALTIME_SFU_APP_ID&&env.REALTIME_SFU_BEARER_TOKEN)});
+   const directory = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
+   if(url.pathname==="/api/rooms" && request.method==="GET") return await directory.fetch("https://directory/list");
+   if(url.pathname==="/api/rooms" && request.method==="POST") {
+    const body=await readBody(request);
+    const name=String(body.name||"").trim().slice(0,48);
+    const topic=String(body.topic||"").trim().slice(0,90);
+    const type=["chat","music","games"].includes(body.type)?body.type:"chat";
+    const isPrivate=!!body.isPrivate;
+    const pin=String(body.pin||"").trim();
+    const ownerToken=String(body.memberToken||"");
+    if(name.length<2 || ownerToken.length<32) return fail(400,"INVALID_ROOM","اسم الغرفة أو رمز العضوية غير صالح.");
+    if(isPrivate && !/^\d{4,8}$/.test(pin)) return fail(400,"INVALID_PIN","رمز الغرفة الخاصة يجب أن يكون من 4 إلى 8 أرقام.");
+    const id=randomId(8);
+    const room={id,name,topic,type,isPrivate,createdAt:Date.now(),participants:0};
+    const created=await directory.fetch("https://directory/create",{method:"POST",body:JSON.stringify(room),headers:{"content-type":"application/json"}});
+    if(!created.ok) return created;
+    const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
+    const init=await stub.fetch("https://room/init",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...room,pinHash:isPrivate?await sha(pin):null})});
+    if(!init.ok) return init;
+    const joined=await stub.fetch("https://room/join",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({memberToken:ownerToken,displayName:String(body.displayName||"صاحب الغرفة").trim().slice(0,24),isOwner:true})});
+    const data=await joined.json();
+    return json({room,data},201);
+   }
+   const match=url.pathname.match(/^\/api\/rooms\/([a-f0-9]{16})\/(snapshot|join|heartbeat|leave|chat|moderate|publish|subscribe|renegotiate|report)$/);
+   if(match){
+    const [,id,action]=match;
+    const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
+    const headers=new Headers(request.headers); headers.set("x-room-id",id);
+    return stub.fetch("https://room/"+action,{method:request.method,headers,body:["GET","HEAD"].includes(request.method)?undefined:request.body});
+   }
+   return fail(404,"NOT_FOUND","المسار غير موجود.");
+  } catch(e) {
+   if(e?.message==="BODY_TOO_LARGE") return fail(413,"BODY_TOO_LARGE","حجم الطلب أكبر من المسموح.");
+   return fail(500,"INTERNAL_ERROR","حدث خطأ داخلي. حاول مرة أخرى.");
+  }
+ }
+};
+
+export class RoomDirectory {
+ constructor(state){this.state=state;}
+ async fetch(req){
+  const url=new URL(req.url);
+  if(url.pathname==="/list"&&req.method==="GET"){
+   const rooms=await this.state.storage.get("rooms")||{};
+   return json(Object.values(rooms).filter(r=>!r.isPrivate&&r.participants>0).sort((a,b)=>b.participants-a.participants));
+  }
+  if(url.pathname==="/create"&&req.method==="POST"){
+   const room=await req.json();const rooms=await this.state.storage.get("rooms")||{};
+   rooms[room.id]=room;await this.state.storage.put("rooms",rooms);return json({ok:true});
+  }
+  if(url.pathname==="/update"&&req.method==="POST"){
+   const {id,participants}=await req.json();const rooms=await this.state.storage.get("rooms")||{};
+   if(rooms[id]){rooms[id].participants=participants;if(!participants)delete rooms[id];await this.state.storage.put("rooms",rooms);}return json({ok:true});
+  }
+  return fail(404,"NOT_FOUND","Not found");
+ }
+}
+
+export class VoiceRoom {
+ constructor(state,env){this.state=state;this.env=env;this.ready=this.state.blockConcurrencyWhile(async()=>{this.room=await this.state.storage.get("room")||null;});}
+ async fetch(req){
+  await this.ready;const path=new URL(req.url).pathname;
+  try{
+   if(path==="/init"&&req.method==="POST")return this.init(await req.json());
+   if(!this.room)return fail(404,"ROOM_NOT_FOUND","الغرفة غير موجودة أو انتهت.");
+   if(path==="/snapshot"&&req.method==="GET")return this.snapshot(req);
+   if(path==="/join"&&req.method==="POST")return this.join(await req.json());
+   const token=req.headers.get("x-member-token")||"";
+   const member=await this.member(token);
+   if(!member)return fail(401,"MEMBERSHIP_REQUIRED","انتهت صلاحية عضويتك. ادخل الغرفة مجدداً.");
+   if(path==="/heartbeat"&&req.method==="POST"){member.lastSeen=Date.now();await this.save();return this.snapshot(req);}
+   if(path==="/leave"&&req.method==="POST")return this.leave(member);
+   if(path==="/chat"&&req.method==="POST")return this.chat(member,await req.json());
+   if(path==="/moderate"&&req.method==="POST")return this.moderate(member,await req.json());
+   if(path==="/publish"&&req.method==="POST")return this.publish(member,await req.json());
+   if(path==="/subscribe"&&req.method==="POST")return this.subscribe(member,await req.json());
+   if(path==="/renegotiate"&&req.method==="POST")return this.renegotiate(member,await req.json());
+   if(path==="/report"&&req.method==="POST")return this.report(member,await req.json());
+   return fail(404,"NOT_FOUND","العملية غير موجودة.");
+  }catch(e){return fail(500,"ROOM_ERROR","تعذّر تنفيذ العملية داخل الغرفة.");}
+ }
+ async init(room){if(this.room)return fail(409,"ROOM_EXISTS","الغرفة موجودة.");this.room={...room,members:[],messages:[],reports:[],banned:[],ended:false};await this.save();return json({ok:true});}
+ async save(){await this.state.storage.put("room",this.room);const next=this.room.members.length?Date.now()+45000:null;if(next)await this.state.storage.setAlarm(next);else await this.state.storage.deleteAlarm();}
+ async member(token){if(!token||token.length<32)return null;const hash=await sha(token);return this.room.members.find(m=>m.tokenHash===hash)||null;}
+ async snapshot(req){const token=req.headers.get("x-member-token")||"";const self=await this.member(token);return json({room:{id:this.room.id,name:this.room.name,topic:this.room.topic,type:this.room.type,isPrivate:this.room.isPrivate},participants:this.room.members.map(({tokenHash,producerSession,consumerSession,subscribed,...m})=>m),messages:this.room.messages,voiceConfigured:!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN),selfId:self?.id||null,ended:this.room.ended});}
+ async join(body){
+  if(this.room.ended)return fail(410,"ROOM_ENDED","انتهت هذه الغرفة.");
+  const token=String(body.memberToken||"");if(token.length<32)return fail(400,"TOKEN_INVALID","رمز العضوية غير صالح.");
+  const hash=await sha(token);if(this.room.banned.includes(hash))return fail(403,"BANNED","لا يمكنك دخول هذه الغرفة.");
+  if(this.room.isPrivate&&!body.isOwner){const pin=String(body.pin||"");if(await sha(pin)!==this.room.pinHash)return fail(403,"PIN_INVALID","رمز الغرفة غير صحيح.");}
+  let member=this.room.members.find(m=>m.tokenHash===hash);
+  if(member){member.lastSeen=Date.now();await this.save();return json({participantId:member.id,role:member.role,voiceConfigured:!!this.env.REALTIME_SFU_BEARER_TOKEN});}
+  if(this.room.members.length>=30)return fail(409,"ROOM_FULL","الغرفة وصلت للحد الأقصى (30 مشاركاً).");
+  const voiceConfigured=!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN);
+  let producerSession=null,consumerSession=null;
+  if(voiceConfigured){producerSession=await this.newSfuSession();consumerSession=await this.newSfuSession();}
+  member={id:randomId(6),tokenHash:hash,name:String(body.displayName||"ضيف").trim().slice(0,24)||"ضيف",role:body.isOwner?"owner":"listener",muted:false,raisedHand:false,lastSeen:Date.now(),producerSession,consumerSession,published:false,subscribed:[]};
+  this.room.members.push(member);await this.save();await this.updateDirectory();
+  return json({participantId:member.id,role:member.role,voiceConfigured});
+ }
+ async newSfuSession(){const r=await this.sfu("/sessions/new",{method:"POST"});if(!r.sessionId)throw new Error("SFU session missing");return r.sessionId;}
+ async sfu(path,init={}){if(!this.env.REALTIME_SFU_APP_ID||!this.env.REALTIME_SFU_BEARER_TOKEN)throw new Error("SFU_NOT_CONFIGURED");const response=await fetch("https://rtc.live.cloudflare.com/v1/apps/"+encodeURIComponent(this.env.REALTIME_SFU_APP_ID)+path,{...init,headers:{authorization:"Bearer "+this.env.REALTIME_SFU_BEARER_TOKEN,"content-type":"application/json",...(init.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok||data.errorCode||data.errors?.length)throw new Error("SFU_REQUEST_FAILED");return data;}
+ async publish(member,body){
+  if(!member.producerSession)return fail(503,"VOICE_NOT_CONFIGURED","خدمة الصوت لم تُربط بعد.");
+  if(member.muted)return fail(403,"MUTED","تم كتم الميكروفون من إدارة الغرفة.");
+  const sdp=body.sessionDescription;const mid=String(body.mid||"");
+  if(!sdp||sdp.type!=="offer"||!sdp.sdp||!mid)return fail(400,"OFFER_INVALID","بيانات الاتصال الصوتي غير صالحة.");
+  const result=await this.sfu("/sessions/"+member.producerSession+"/tracks/new",{method:"POST",body:JSON.stringify({sessionDescription:sdp,tracks:[{location:"local",mid,trackName:"audio"}]})});
+  member.published=true;member.lastSeen=Date.now();await this.save();await this.updateDirectory();
+  return json({sessionDescription:result.sessionDescription||null,participantId:member.id});
+ }
+ async subscribe(member,body){
+  if(!member.consumerSession)return fail(503,"VOICE_NOT_CONFIGURED","خدمة الصوت لم تُربط بعد.");
+  const wanted=this.room.members.filter(m=>m.id!==member.id&&m.published&&!member.subscribed.includes(m.id));
+  if(!wanted.length)return json({empty:true});
+  const tracks=wanted.map(m=>({location:"remote",sessionId:m.producerSession,trackName:"audio"}));
+  const result=await this.sfu("/sessions/"+member.consumerSession+"/tracks/new",{method:"POST",body:JSON.stringify({tracks})});
+  for(const m of wanted)member.subscribed.push(m.id);
+  await this.save();
+  return json({empty:false,sessionDescription:result.sessionDescription||null,subscribed:wanted.map(m=>m.id)});
+ }
+ async renegotiate(member,body){
+  const answer=body.sessionDescription;if(!member.consumerSession||!answer||answer.type!=="answer"||!answer.sdp)return fail(400,"ANSWER_INVALID","إجابة الاتصال غير صالحة.");
+  await this.sfu("/sessions/"+member.consumerSession+"/renegotiate",{method:"PUT",body:JSON.stringify({sessionDescription:answer})});
+  return json({ok:true});
+ }
+ async chat(member,body){const message=String(body.message||"").trim();if(!message||message.length>500)return fail(400,"MESSAGE_INVALID","الرسالة فارغة أو طويلة.");this.room.messages.push({id:randomId(5),participantId:member.id,name:member.name,text:message,at:Date.now()});this.room.messages=this.room.messages.slice(-80);await this.save();return json({ok:true});}
+ async moderate(actor,body){
+  if(!["owner","moderator"].includes(actor.role))return fail(403,"FORBIDDEN","لا تملك صلاحية الإدارة.");
+  const target=this.room.members.find(m=>m.id===body.participantId);if(!target)return fail(404,"MEMBER_NOT_FOUND","المشارك غير موجود.");
+  if(target.role==="owner"||target.id===actor.id)return fail(403,"OWNER_PROTECTED","لا يمكن تنفيذ هذا الإجراء على المالك أو نفسك.");
+  if(body.action==="mute"){target.muted=!!body.value;}
+  else if(body.action==="promote"&&actor.role==="owner"){target.role="moderator";}
+  else if(body.action==="demote"&&actor.role==="owner"){target.role="listener";}
+  else if(body.action==="kick"||body.action==="ban"){if(body.action==="ban")this.room.banned.push(target.tokenHash);await this.closeMember(target);this.room.members=this.room.members.filter(m=>m.id!==target.id);}
+  else return fail(400,"ACTION_INVALID","إجراء الإدارة غير صالح.");
+  await this.save();await this.updateDirectory();return json({ok:true});
+ }
+ async report(member,body){const reason=String(body.reason||"").trim().slice(0,300);if(!reason)return fail(400,"REPORT_INVALID","اكتب سبب البلاغ.");this.room.reports.push({from:member.id,reason,at:Date.now()});this.room.reports=this.room.reports.slice(-50);await this.save();return json({ok:true});}
+ async closeMember(m){for(const sid of [m.producerSession,m.consumerSession]){if(!sid)continue;try{const info=await this.sfu("/sessions/"+sid);const tracks=(info.tracks||[]).filter(t=>t.location==="local"&&t.mid).map(t=>({mid:t.mid}));if(tracks.length)await this.sfu("/sessions/"+sid+"/tracks/close",{method:"PUT",body:JSON.stringify({tracks,force:true})});}catch{}}}
+ async leave(member){await this.closeMember(member);this.room.members=this.room.members.filter(m=>m.id!==member.id);await this.save();await this.updateDirectory();if(!this.room.members.length){this.room.ended=true;await this.state.storage.deleteAll();this.room=null;}return json({ok:true});}
+ async updateDirectory(){const stub=this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName("global"));await stub.fetch("https://directory/update",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:this.room.id,participants:this.room.members.length})});}
+ async alarm(){await this.ready;if(!this.room)return;const cutoff=Date.now()-45000;const stale=this.room.members.filter(m=>m.lastSeen<cutoff);for(const m of stale){await this.closeMember(m);this.room.members=this.room.members.filter(x=>x.id!==m.id);}if(this.room.members.length){await this.save();await this.updateDirectory();}else{const id=this.room.id;const stub=this.env.DIRECTORY.get(this.env.DIRECTORY.idFromName("global"));await stub.fetch("https://directory/update",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id,participants:0})});await this.state.storage.deleteAll();this.room=null;}}
+}
