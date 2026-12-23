@@ -21,7 +21,7 @@
           }
         },
         "messages": {
-          ".read": "auth != null && data.parent().parent().child('members').child(auth.uid).exists()",
+          ".read": "auth != null && data.parent().child('members').child(auth.uid).exists()",
           "$messageId": {
             ".write": "auth != null && data.parent().parent().child('members').child(auth.uid).exists() && ((!newData.exists() && data.child('uid').val() === auth.uid) || (newData.child('uid').val() === auth.uid))",
             ".validate": "!newData.exists() || (newData.hasChildren(['uid','name','text','createdAt']) && newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500)"
