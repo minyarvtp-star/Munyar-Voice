@@ -78,7 +78,7 @@ function wireUI(){
   catch(error){displayName=previous;paintProfile();toast("تعذّر تحديث الاسم داخل الغرفة.");}
  }};
  document.querySelectorAll("[data-close]").forEach(button=>button.onclick=()=>show("createDialog",false));
- $("privateCheck").onchange=()=>{if($("privateCheck").checked){$("privateCheck").checked=false;toast("الغرف الخاصة قيد التجهيز الأمني، المتاح حالياً الغرف العامة فقط.");}};
+ // The private-room checkbox was removed from the current HTML; do not bind events to a missing element.
  $("createForm").onsubmit=async event=>{
   event.preventDefault();if(!(await askName()))return;
   const form=new FormData(event.currentTarget),name=String(form.get("name")||"").trim().slice(0,48),topic=String(form.get("topic")||"").trim().slice(0,90),type=String(form.get("type")||"chat");
