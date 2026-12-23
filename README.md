@@ -29,13 +29,13 @@
    - `CLOUDFLARE_API_TOKEN`: رمز API بصلاحية نشر Workers.
    - `CLOUDFLARE_ACCOUNT_ID`: معرّف حساب Cloudflare.
    - `REALTIME_SFU_BEARER_TOKEN`: App Secret الخاص بتطبيق Realtime SFU.
-6. أنشئ TURN key من Cloudflare Realtime → TURN أو بالأمر `npx cf realtime turn keys create --name munyar-voice-turn`، ثم أضف Repository secrets:
+5. أنشئ TURN key من Cloudflare Realtime → TURN أو بالأمر `npx cf realtime turn keys create --name munyar-voice-turn`، ثم أضف Repository secrets:
    - `TURN_KEY_ID`: معرّف TURN key.
    - `TURN_KEY_API_TOKEN`: سر TURN key (لا تضعه في الكود).
-7. أضف Repository variables:
+6. أضف Repository variables:
    - `REALTIME_SFU_APP_ID`: App ID الخاص بتطبيق Realtime SFU.
    - `CLOUDFLARE_DEPLOY_ENABLED`: القيمة `true` بعد التأكد من إضافة الأسرار أعلاه.
-8. ادفع أي تحديث إلى فرع `main` أو شغّل workflow **MUNYAR VOICE CI and Deploy** يدوياً. بدون تفعيل متغير النشر سيعمل فحص الكود فقط ولن ينشر التطبيق. بدون تفعيل المتغير سيعمل فحص الكود فقط ولن ينشر التطبيق.
+7. ادفع أي تحديث إلى فرع `main` أو شغّل workflow **MUNYAR VOICE CI and Deploy** يدوياً. بدون تفعيل متغير النشر سيعمل فحص الكود فقط ولن ينشر التطبيق.
 
 لا تشارك أي secret داخل المحادثة أو في Issues أو ملفات المستودع العامة. إذا سبق أن كُشف مفتاح، ألغِه وأنشئ بديلاً.
 
