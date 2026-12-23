@@ -46,18 +46,3 @@ jobs:
           else
             npx wrangler deploy
           fi
-      - name: Upload TURN credentials
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
-          TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
-        run: |
-          if [ -n "$TURN_KEY_ID" ]; then printf '%s' "$TURN_KEY_ID" | npx wrangler secret put TURN_KEY_ID; fi
-          if [ -n "$TURN_KEY_API_TOKEN" ]; then printf '%s' "$TURN_KEY_API_TOKEN" | npx wrangler secret put TURN_KEY_API_TOKEN; fi
-      - name: Upload Realtime SFU secret
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          REALTIME_SFU_BEARER_TOKEN: ${{ secrets.REALTIME_SFU_BEARER_TOKEN }}
-        run: test -z "$REALTIME_SFU_BEARER_TOKEN" || (printf '%s' "$REALTIME_SFU_BEARER_TOKEN" | npx wrangler secret put REALTIME_SFU_BEARER_TOKEN)
