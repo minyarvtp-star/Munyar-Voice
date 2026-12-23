@@ -120,7 +120,8 @@ async function joinRoom(id){
    db.ref(roomPath(id)+"/moderation/"+user.uid).once("value")
   ]);
   if(!metaSnap.exists())throw new Error("الغرفة غير موجودة أو انتهت.");
-  const meta=metaSnap.val(),members=membersSnap.val()||{},moderation=moderationSnap.val()||{};\n   if(meta.isPublic===false)throw new Error("هذه الغرفة ليست عامة. استخدم رابط الدعوة المخصص لها.");
+  const meta=metaSnap.val(),members=membersSnap.val()||{},moderation=moderationSnap.val()||{};
+   if(meta.isPublic===false)throw new Error("هذه الغرفة ليست عامة. استخدم رابط الدعوة المخصص لها.");
   if(moderation.blocked===true)throw new Error("قام مالك الغرفة بإخراجك ومنع إعادة دخولك.");
   if(!meta.ownerId)throw new Error("بيانات مالك الغرفة غير مكتملة. حدّث الصفحة أو أعد إنشاء الغرفة.");
   if(members[user.uid])return enterRoom(id,meta);
