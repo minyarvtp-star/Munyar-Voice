@@ -13,7 +13,7 @@
     "roomData": {
       "$roomId": {
         ".read": false,
-        ".write": "auth != null && ((!data.exists() && newData.child('ownerId').val() === auth.uid) || (data.exists() && data.child('ownerId').val() === auth.uid && newData.exists()) || (!newData.exists() && data.exists() && !data.child('members').child(data.child('ownerId').val()).exists() && data.child('createdAt').val() < now - 120000))",
+        ".write": "auth != null && ((!data.exists() && newData.child('ownerId').val() === auth.uid) || (data.exists() && data.child('ownerId').val() === auth.uid) || (!newData.exists() && data.exists() && !data.child('members').child(data.child('ownerId').val()).exists() && data.child('createdAt').val() < now - 120000))",
         "members": {
           ".read": "auth != null && root.child('publicRooms').child($roomId).exists()",
           "$uid": {
