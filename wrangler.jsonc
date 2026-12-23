@@ -1,0 +1,23 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "munyar-voice",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-23",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "DIRECTORY", "class_name": "RoomDirectory" },
+      { "name": "ROOMS", "class_name": "VoiceRoom" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["RoomDirectory", "VoiceRoom"] }
+  ],
+  "vars": {
+    "APP_NAME": "MUNYAR VOICE"
+  }
+}
