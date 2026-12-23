@@ -1,5 +1,5 @@
 const BASE=new URL(".",self.registration.scope).pathname;
-const CACHE="munyar-voice-static-v6";
+const CACHE="munyar-voice-static-v7";
 const FILES=["","index.html","style.css","p2p-app.js","p2p-engine.js","firebase-config.js","manifest.webmanifest","icon.svg","privacy.html","terms.html"].map(path=>BASE+path);
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
