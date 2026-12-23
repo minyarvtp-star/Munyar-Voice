@@ -77,10 +77,14 @@ function wireUI(){
 async function joinRoom(id){
  if(!(await askName()))return;
  try{
-  const [metaSnap,roomSnap]=await Promise.all([db.ref("publicRooms/"+id).once("value"),db.ref(roomPath(id)).once("value")]);
-  if(!metaSnap.exists()||!roomSnap.exists())throw new Error("الغرفة غير موجودة أو انتهت.");
-  const meta=metaSnap.val(),data=roomSnap.val(),members=data.members||{};
-  if(members[user.uid])return enterRoom(id,meta,data.ownerId===user.uid);
+  const [metaSnap,ownerSnap,membersSnap]=await Promise.all([
+   db.ref("publicRooms/"+id).once("value"),
+   db.ref(roomPath(id)+"/ownerId").once("value"),
+   db.ref(roomPath(id)+"/members").once("value")
+  ]);
+  if(!metaSnap.exists()||!ownerSnap.exists())throw new Error("الغرفة غير موجودة أو انتهت.");
+  const meta=metaSnap.val(),ownerId=ownerSnap.val(),members=membersSnap.val()||{};
+  if(members[user.uid])return enterRoom(id,meta,ownerId===user.uid);
   if(Object.keys(members).length>=6)throw new Error("الغرفة ممتلئة حالياً (الحد 6 مشاركين).");
   await db.ref(memberPath(id)).set({name:displayName,role:"speaker",joinedAt:Date.now(),handRaised:false});
   await enterRoom(id,meta,false);
@@ -127,7 +131,10 @@ async function moderateMember(uid,action){
   else {const current=moderationCache[uid]?.muted||false;await roomRef.child("moderation/"+uid+"/muted").set(!current);}
  }catch(error){toast("تعذّر تنفيذ الإجراء: "+error.message);}
 }
-function applyOwnerMute(isMuted){if(isMuted){muted=true;engine?.setMuted(true);$("micToggle").disabled=true;$("micToggle").classList.add("active");$("micToggle").innerHTML="<span>🔇</span><b>كتم بواسطة الإدارة</b>";}else{$("micToggle").disabled=false;}}
+function applyOwnerMute(isMuted){
+ if(isMuted){muted=true;engine?.setMuted(true);$("micToggle").disabled=true;$("micToggle").classList.add("active");$("micToggle").innerHTML="<span>🔇</span><b>كتم بواسطة الإدارة</b>";}
+ else{$("micToggle").disabled=false;if(muted){$("micToggle").classList.add("active");$("micToggle").innerHTML="<span>🔇</span><b>إلغاء الكتم</b>";}}
+}
 function renderMessages(messages){
  const ordered=Object.entries(messages).sort((a,b)=>(a[1].createdAt||0)-(b[1].createdAt||0)).slice(-80);
  $("chatMessages").innerHTML=ordered.map(([,m])=>'<div class="message"><b>'+esc(m.name||"ضيف")+'</b><p>'+esc(m.text||"")+'</p><time>'+new Date(m.createdAt||Date.now()).toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"})+'</time></div>').join("");
