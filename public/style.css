@@ -117,3 +117,37 @@ a{color:inherit}
 @media(max-width:850px){.room-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.room-layout{grid-template-columns:1fr}.chat-messages{height:230px}.hero{align-items:flex-start}.primary.large{white-space:normal}}
 @media(max-width:560px){.top{height:68px;padding:0 14px}.brand b{font-size:14px}.brand small{font-size:8px}.brand-icon{width:39px;height:39px}.api-state{display:none}.wrap{padding:18px 14px 112px}.hero{padding:28px 0 22px;flex-direction:column;gap:18px}.hero h1{font-size:36px}.hero p{font-size:12px}.primary.large{width:100%}.metrics{gap:7px;margin:10px 0 34px}.metrics div{min-width:0;padding:11px 10px}.metrics b{font-size:15px}.metrics span{font-size:9px}.section-head{align-items:flex-start;flex-direction:column}.section-head h2{font-size:23px}.filters{width:100%}.room-search{max-width:none;flex:1;min-width:100%}.room-grid{grid-template-columns:1fr;gap:12px}.room-card{padding:17px}.participants{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.room-heading h1{font-size:24px}.room-heading{gap:10px;padding:20px 0}.room-category{white-space:nowrap}.bottom-nav{gap:8vw;padding-left:10px;padding-right:10px}.room-bar .subtle{padding:7px 8px;font-size:10px}.stage-panel,.chat-panel{padding:15px}.control{min-width:74px;min-height:68px;padding:9px 10px}.legal-links{margin:-80px auto 95px}.dialog{padding:23px 19px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Voice-room polish: safe-area aware controls, chat composer and emoji tray. */
+.chat-panel{position:relative}
+.emoji-picker{position:absolute;z-index:5;bottom:70px;right:14px;left:14px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;padding:10px;background:#0b1426;border:1px solid #344766;border-radius:16px;box-shadow:0 18px 45px #0009}
+.emoji-picker button{border:0;background:#ffffff0a;border-radius:10px;min-height:38px;font-size:21px}
+.emoji-picker button:active{background:#d9bd7d30;transform:scale(.94)}
+.chat-form{align-items:center}
+.emoji-toggle{flex:0 0 42px;width:42px;height:42px;border:1px solid #ffffff1d;border-radius:12px;background:#ffffff0a;color:var(--gold2);font-size:24px;line-height:1}
+.chat-form input{height:42px}
+.person{padding:5px 3px 9px;border-radius:16px;transition:background .2s}
+.person.speaking{background:#49d6a10b}
+.person.speaking .person-avatar{animation:voicePulse 1.8s ease-in-out infinite}
+@keyframes voicePulse{0%,100%{box-shadow:0 0 0 2px #49d6a155,0 0 12px #49d6a122}50%{box-shadow:0 0 0 5px #49d6a122,0 0 24px #49d6a155}}
+#roomScreen{min-height:calc(100dvh - 190px)}
+#connectionStatus{overflow-wrap:anywhere}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media(max-width:560px){
+ .room-layout{gap:11px}
+ .stage-panel,.chat-panel{border-radius:17px;padding:13px}
+ .participants{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:18px 0;min-height:120px}
+ .person-avatar{width:54px;height:54px;border-radius:18px}
+ .controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .control{min-width:0;width:100%;min-height:62px;padding:8px 5px;border-radius:13px}
+ .control b{font-size:9px}
+ .chat-messages{height:min(31dvh,260px);min-height:145px}
+ .emoji-picker{grid-template-columns:repeat(8,minmax(0,1fr));right:8px;left:8px;bottom:66px}
+ .emoji-picker button{min-height:35px;font-size:19px}
+ .room-heading{padding:15px 0}
+ .room-heading h1{font-size:22px}
+ .room-bar{gap:6px}
+ .room-bar .subtle{min-height:36px}
+}
+@media(max-width:360px){.participants{grid-template-columns:repeat(2,minmax(0,1fr))}.emoji-picker{grid-template-columns:repeat(6,minmax(0,1fr))}.control{min-height:58px}}
+@media(prefers-reduced-motion:reduce){.person.speaking .person-avatar{animation:none}}

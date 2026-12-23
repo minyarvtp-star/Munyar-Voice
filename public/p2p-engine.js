@@ -1,151 +1,22 @@
-/* MUNYAR VOICE — resilient small-room WebRTC mesh transport. */
-(() => {
-"use strict";
-const MAX_REMOTE_PEERS=5;
-const SIGNAL_TTL_MS=120000;
-const ICE_SERVERS=[
- {urls:"stun:stun.l.google.com:19302"},
- {urls:"stun:stun.cloudflare.com:3478"}
-];
+/* MUNYAR VOICE — resilient WebRTC mesh engine for small rooms. */
+(()=>{"use strict";
+const MAX_REMOTE_PEERS=5,TTL=120000,MAX_CANDIDATES=128,DEFAULT_ICE=[{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:stun.l.google.com:19302"}];
 class MunyarP2P{
- constructor(db,uid,roomId,onTrack,onState){
-  this.db=db;this.uid=uid;this.roomId=roomId;this.onTrack=onTrack||(()=>{});this.onState=onState||(()=>{});
-  this.peers=new Map();this.stream=null;this.signalRef=db.ref("roomData/"+roomId+"/signals");this.memberRef=db.ref("roomData/"+roomId+"/members");
-  this.signalCallback=null;this.memberAdded=null;this.memberRemoved=null;this.seen=new Set();this.retryCounts=new Map();this.stopped=false;
- }
- async start(){
-  this.stopped=false;
-  this.signalCallback=snapshot=>this.handleSignal(snapshot).catch(error=>this.onState("تعذّر استقبال إشارة الاتصال: "+error.message));
-  this.signalRef.child(this.uid).on("child_added",this.signalCallback);
-  this.pruneStaleSignals().catch(()=>{});
-  this.memberAdded=snapshot=>{
-   const peerId=snapshot.key;
-   if(peerId!==this.uid&&this.uid.localeCompare(peerId)<0)this.ensurePeer(peerId,true).catch(error=>this.onState("تعذّر بدء اتصال مشارك: "+error.message));
-  };
-  this.memberRemoved=snapshot=>{if(snapshot.key!==this.uid){this.retryCounts.delete(snapshot.key);this.closePeer(snapshot.key);}};
-  this.memberRef.on("child_added",this.memberAdded);
-  this.memberRef.on("child_removed",this.memberRemoved);
-  const existing=await this.memberRef.once("value");
-  for(const peerId of Object.keys(existing.val()||{})){
-   if(this.stopped)break;
-   if(peerId!==this.uid&&this.uid.localeCompare(peerId)<0)await this.ensurePeer(peerId,true);
-  }
-  this.onState("جاهز — فعّل الميكروفون لبدء الحديث.");
- }
- async enableMicrophone(){
-  if(!navigator.mediaDevices?.getUserMedia)throw new Error("الميكروفون يتطلب HTTPS ومتصفحاً حديثاً.");
-  if(!this.stream){
-   try{this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});}
-   catch(error){
-    if(error.name==="NotAllowedError"||error.name==="PermissionDeniedError")throw new Error("لم تسمح للمتصفح باستخدام الميكروفون. افتح إعدادات الموقع واسمح بالميكروفون.");
-    if(error.name==="NotFoundError")throw new Error("لم يتم العثور على ميكروفون في هذا الجهاز.");
-    throw new Error("تعذّر تشغيل الميكروفون: "+(error.message||error.name));
-   }
-  }
-  const track=this.stream.getAudioTracks()[0];
-  if(!track)throw new Error("لم يتم العثور على مسار صوت.");
-  const jobs=[];
-  for(const state of this.peers.values())jobs.push(state.audioTransceiver.sender.replaceTrack(track));
-  await Promise.all(jobs);
-  return this.stream;
- }
- async ensurePeer(peerId,initiator){
-  if(this.stopped||!peerId||peerId===this.uid)return null;
-  if(this.peers.has(peerId))return this.peers.get(peerId);
-  if(this.peers.size>=MAX_REMOTE_PEERS){this.onState("وصلت الغرفة إلى الحد التجريبي: 6 مشاركين.");return null;}
-  const pc=new RTCPeerConnection({iceServers:ICE_SERVERS,bundlePolicy:"max-bundle"});
-  const audioTransceiver=pc.addTransceiver("audio",{direction:"sendrecv"});
-  const state={pc,audioTransceiver,candidates:[],closed:false};
-  this.peers.set(peerId,state);
-  pc.ontrack=event=>this.onTrack(peerId,event.streams[0]||new MediaStream([event.track]));
-  pc.onconnectionstatechange=()=>{
-   if(this.stopped||state.closed)return;
-   this.onState("حالة الصوت مع المشارك: "+pc.connectionState);
-   if(pc.connectionState==="connected"){this.retryCounts.delete(peerId);return;}
-   if(pc.connectionState==="failed"){
-    const attempt=(this.retryCounts.get(peerId)||0)+1;this.retryCounts.set(peerId,attempt);
-    this.closePeer(peerId);
-    if(attempt<=3)setTimeout(()=>{
-     if(!this.stopped&&this.uid.localeCompare(peerId)<0)this.ensurePeer(peerId,true).catch(error=>this.onState(error.message));
-    },1500*attempt);
-    else this.onState("تعذّر إنشاء اتصال مباشر بعد عدة محاولات. قد تتطلب هذه الشبكة خادم TURN.");
-   }
-  };
-  pc.onicecandidate=event=>{
-   if(event.candidate)this.send(peerId,{type:"candidate",candidate:event.candidate.toJSON()}).catch(error=>this.onState("تعذّر إرسال بيانات الاتصال."));
-  };
-  if(this.stream){
-   const track=this.stream.getAudioTracks()[0];
-   if(track)await audioTransceiver.sender.replaceTrack(track);
-  }
-  if(initiator){
-   try{
-    const offer=await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    await this.send(peerId,{type:"offer",description:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});
-   }catch(error){this.closePeer(peerId);throw error;}
-  }
-  return state;
- }
- async pruneStaleSignals(){
-  const snapshot=await this.signalRef.child(this.uid).once("value");
-  const entries=snapshot.val()||{},cutoff=Date.now()-SIGNAL_TTL_MS;
-  const removals=[];
-  for(const [id,item] of Object.entries(entries))if(!item?.createdAt||item.createdAt<cutoff)removals.push(snapshot.ref.child(id).remove());
-  await Promise.all(removals);
- }
- async send(targetUid,payload){
-  if(this.stopped)return;
-  await this.signalRef.child(targetUid).push({...payload,from:this.uid,createdAt:firebase.database.ServerValue.TIMESTAMP});
- }
- async handleSignal(snapshot){
-  if(this.stopped||this.seen.has(snapshot.key))return;
-  this.seen.add(snapshot.key);
-  if(this.seen.size>500)this.seen.clear();
-  const message=snapshot.val();
-  if(!message||message.from===this.uid)return;
-  if(!message.createdAt||Date.now()-message.createdAt>SIGNAL_TTL_MS||message.createdAt>Date.now()+30000){await snapshot.ref.remove();return;}
-  const sender=await this.memberRef.child(message.from).once("value");
-  if(!sender.exists()){await snapshot.ref.remove();return;}
-  const state=await this.ensurePeer(message.from,false);
-  if(!state){await snapshot.ref.remove();return;}
-  const {pc,candidates}=state;
-  if(message.type==="offer"&&message.description?.type==="offer"&&typeof message.description.sdp==="string"){
-   if(pc.signalingState!=="stable"&&this.uid.localeCompare(message.from)>0)await pc.setLocalDescription({type:"rollback"});
-   if(pc.signalingState==="stable"){
-    await pc.setRemoteDescription(new RTCSessionDescription(message.description));
-    for(const candidate of candidates.splice(0))await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(()=>{});
-    const answer=await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    await this.send(message.from,{type:"answer",description:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});
-   }
-  }else if(message.type==="answer"&&message.description?.type==="answer"&&typeof message.description.sdp==="string"){
-   if(pc.signalingState==="have-local-offer"){
-    await pc.setRemoteDescription(new RTCSessionDescription(message.description));
-    for(const candidate of candidates.splice(0))await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(()=>{});
-   }
-  }else if(message.type==="candidate"&&message.candidate?.candidate){
-   if(pc.remoteDescription)await pc.addIceCandidate(new RTCIceCandidate(message.candidate)).catch(()=>{});
-   else if(candidates.length<100)candidates.push(message.candidate);
-  }
-  await snapshot.ref.remove();
- }
- closePeer(peerId){
-  const state=this.peers.get(peerId);if(!state)return;
-  state.closed=true;
-  state.pc.ontrack=null;state.pc.onicecandidate=null;state.pc.onconnectionstatechange=null;
-  state.pc.close();this.peers.delete(peerId);this.onTrack(peerId,null);
- }
- setMuted(value){if(this.stream)this.stream.getAudioTracks().forEach(track=>track.enabled=!value);}
- async stop(){
-  this.stopped=true;
-  if(this.signalCallback)this.signalRef.child(this.uid).off("child_added",this.signalCallback);
-  if(this.memberAdded)this.memberRef.off("child_added",this.memberAdded);
-  if(this.memberRemoved)this.memberRef.off("child_removed",this.memberRemoved);
-  for(const peerId of [...this.peers.keys()])this.closePeer(peerId);
-  if(this.stream)this.stream.getTracks().forEach(track=>track.stop());
-  this.stream=null;this.onState("تم إغلاق الاتصالات الصوتية.");
- }
+constructor(db,uid,roomId,onTrack,onState){this.db=db;this.uid=uid;this.roomId=roomId;this.onTrack=onTrack||(()=>{});this.onState=onState||(()=>{});this.peers=new Map();this.pendingPeers=new Map();this.signalQueues=new Map();this.stream=null;this.signalRef=db.ref("roomData/"+roomId+"/signals");this.memberRef=db.ref("roomData/"+roomId+"/members");this.seen=new Set();this.stopped=false;this.iceServers=Array.isArray(window.MUNYAR_ICE_SERVERS)&&window.MUNYAR_ICE_SERVERS.length?window.MUNYAR_ICE_SERVERS:DEFAULT_ICE;}
+status(s){if(!this.stopped)this.onState(s);}
+async start(){this.stopped=false;this.signalCallback=s=>{const id=s.val()?.from||"unknown",prev=this.signalQueues.get(id)||Promise.resolve(),next=prev.then(()=>this.handleSignal(s)).catch(e=>this.status("تعذّر معالجة إشارة الصوت: "+e.message));this.signalQueues.set(id,next);};this.signalRef.child(this.uid).on("child_added",this.signalCallback);this.pruneStaleSignals().catch(()=>{});this.memberAdded=s=>{const id=s.key;if(id!==this.uid&&this.uid.localeCompare(id)<0)this.ensurePeer(id,true).catch(e=>this.status("تعذّر بدء الاتصال: "+e.message));};this.memberRemoved=s=>{if(s.key!==this.uid)this.closePeer(s.key);};this.memberRef.on("child_added",this.memberAdded);this.memberRef.on("child_removed",this.memberRemoved);const snap=await this.memberRef.once("value");for(const id of Object.keys(snap.val()||{})){if(this.stopped)break;if(id!==this.uid&&this.uid.localeCompare(id)<0)await this.ensurePeer(id,true);}this.status("جاهز للصوت — اسمح بالميكروفون لبدء الحديث.");}
+async enableMicrophone(){if(!navigator.mediaDevices?.getUserMedia)throw Error("يلزم فتح الموقع عبر HTTPS ومتصفح حديث.");if(!this.stream||!this.stream.getAudioTracks().some(t=>t.readyState==="live")){try{this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});}catch(e){if(["NotAllowedError","PermissionDeniedError"].includes(e.name))throw Error("إذن الميكروفون مرفوض. اسمح للمتصفح باستخدام الميكروفون من إعدادات الموقع.");if(e.name==="NotFoundError")throw Error("لم يتم العثور على ميكروفون.");if(e.name==="NotReadableError")throw Error("الميكروفون مستخدم من تطبيق آخر أو غير متاح.");throw Error("تعذّر تشغيل الميكروفون: "+(e.message||e.name));}}const track=this.stream.getAudioTracks()[0];if(!track)throw Error("مسار الميكروفون غير متاح.");await Promise.all([...this.peers.values()].map(s=>!s.closed?s.audioTransceiver.sender.replaceTrack(track):null));this.status("الميكروفون جاهز — جارٍ إرسال الصوت.");return this.stream;}
+async ensurePeer(id,initiator){if(this.stopped||!id||id===this.uid)return null;if(this.peers.has(id))return this.peers.get(id);if(this.pendingPeers.has(id))return this.pendingPeers.get(id);const job=(async()=>{if(this.peers.size>=MAX_REMOTE_PEERS){this.status("وصلت الغرفة للحد الأقصى للاتصال المباشر (6 مشاركين).");return null;}const pc=new RTCPeerConnection({iceServers:this.iceServers,bundlePolicy:"max-bundle",iceCandidatePoolSize:2}),state={pc,audioTransceiver:pc.addTransceiver("audio",{direction:"sendrecv"}),candidates:[],closed:false,restartTimer:null,restartAttempts:0};this.peers.set(id,state);if(this.stream?.getAudioTracks()[0])await state.audioTransceiver.sender.replaceTrack(this.stream.getAudioTracks()[0]);pc.ontrack=e=>{const stream=e.streams?.[0]||new MediaStream([e.track]);e.track.onmute=()=>this.status("توقف الصوت مؤقتاً من أحد المشاركين.");e.track.onunmute=()=>this.status("عاد الصوت من أحد المشاركين.");this.onTrack(id,stream);};pc.onicecandidate=e=>{if(e.candidate)this.send(id,{type:"candidate",candidate:e.candidate.toJSON()}).catch(()=>this.status("تعذّر إرسال بيانات الشبكة."));};pc.onconnectionstatechange=()=>{if(state.closed||this.stopped)return;const c=pc.connectionState;if(c==="connected"){clearTimeout(state.restartTimer);state.restartAttempts=0;this.status("الاتصال الصوتي مستقر مع مشارك.");}else if(c==="failed"||c==="disconnected"){this.status(c==="failed"?"انقطع الاتصال — جارٍ إصلاحه…":"الاتصال غير مستقر — نفحص الشبكة…");clearTimeout(state.restartTimer);state.restartTimer=setTimeout(()=>this.recoverPeer(id,state),c==="failed"?500:5000);}};if(initiator)await this.makeOffer(id,state,false);return state;})();this.pendingPeers.set(id,job);try{return await job;}finally{this.pendingPeers.delete(id);}}
+async makeOffer(id,s,restart){if(s.closed||this.stopped)return;const offer=await s.pc.createOffer(restart?{iceRestart:true}:undefined);await s.pc.setLocalDescription(offer);await this.send(id,{type:"offer",description:{type:s.pc.localDescription.type,sdp:s.pc.localDescription.sdp}});}
+async recoverPeer(id,s){if(this.stopped||s.closed||this.peers.get(id)!==s||s.pc.connectionState==="connected")return;if(this.uid.localeCompare(id)<0&&s.restartAttempts<3){s.restartAttempts++;try{await this.makeOffer(id,s,true);this.status("أرسلنا طلب إعادة اتصال صوتي.");return;}catch(e){this.status("تعذّرت إعادة تفاوض الصوت: "+e.message);}}if(s.restartAttempts>=3){this.closePeer(id);if(this.uid.localeCompare(id)<0)setTimeout(()=>{if(!this.stopped)this.ensurePeer(id,true).catch(()=>{});},1800);}}
+async pruneStaleSignals(){const snap=await this.signalRef.child(this.uid).once("value"),items=snap.val()||{},cut=Date.now()-TTL;await Promise.all(Object.entries(items).filter(([,v])=>!v?.createdAt||v.createdAt<cut).map(([id])=>snap.ref.child(id).remove()));}
+async send(to,payload){if(this.stopped)return;await this.signalRef.child(to).push({...payload,from:this.uid,createdAt:firebase.database.ServerValue.TIMESTAMP});}
+async handleSignal(snap){if(this.stopped||this.seen.has(snap.key))return;this.seen.add(snap.key);if(this.seen.size>1000)this.seen.delete(this.seen.values().next().value);const m=snap.val();if(!m||m.from===this.uid)return;if(!m.createdAt||Date.now()-m.createdAt>TTL||m.createdAt>Date.now()+30000){await snap.ref.remove();return;}const member=await this.memberRef.child(m.from).once("value");if(!member.exists()){await snap.ref.remove();return;}const s=await this.ensurePeer(m.from,false);if(!s){await snap.ref.remove();return;}const pc=s.pc;try{if(m.type==="offer"&&m.description?.type==="offer"&&typeof m.description.sdp==="string"){const polite=this.uid.localeCompare(m.from)>0;if(pc.signalingState!=="stable"){if(polite)await pc.setLocalDescription({type:"rollback"});else{await snap.ref.remove();return;}}await pc.setRemoteDescription(new RTCSessionDescription(m.description));await this.flushCandidates(s);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await this.send(m.from,{type:"answer",description:{type:pc.localDescription.type,sdp:pc.localDescription.sdp}});}else if(m.type==="answer"&&m.description?.type==="answer"&&typeof m.description.sdp==="string"){if(pc.signalingState==="have-local-offer"){await pc.setRemoteDescription(new RTCSessionDescription(m.description));await this.flushCandidates(s);}}else if(m.type==="candidate"&&m.candidate?.candidate){if(pc.remoteDescription)await pc.addIceCandidate(new RTCIceCandidate(m.candidate));else if(s.candidates.length<MAX_CANDIDATES)s.candidates.push(m.candidate);}}catch(e){this.status("تعذّر إكمال تفاوض الصوت: "+(e.message||"خطأ WebRTC"));}finally{await snap.ref.remove().catch(()=>{});}}
+async flushCandidates(s){for(const c of s.candidates.splice(0)){try{await s.pc.addIceCandidate(new RTCIceCandidate(c));}catch{this.status("تم تجاهل مسار شبكة غير صالح.");}}}
+closePeer(id){const s=this.peers.get(id);if(!s)return;s.closed=true;clearTimeout(s.restartTimer);s.pc.ontrack=null;s.pc.onicecandidate=null;s.pc.onconnectionstatechange=null;try{s.pc.close();}catch{}this.peers.delete(id);this.onTrack(id,null);}
+setMuted(v){if(this.stream)this.stream.getAudioTracks().forEach(t=>t.enabled=!v);}
+async recoverAll(){for(const [id,s] of this.peers)if(s.pc.connectionState!=="connected")await this.recoverPeer(id,s);}
+async stop(){this.stopped=true;if(this.signalCallback)this.signalRef.child(this.uid).off("child_added",this.signalCallback);if(this.memberAdded)this.memberRef.off("child_added",this.memberAdded);if(this.memberRemoved)this.memberRef.off("child_removed",this.memberRemoved);for(const id of [...this.peers.keys()])this.closePeer(id);if(this.stream)this.stream.getTracks().forEach(t=>t.stop());this.stream=null;this.pendingPeers.clear();this.signalQueues.clear();this.onState("تم إغلاق الاتصالات الصوتية.");}
 }
 window.MunyarP2P=MunyarP2P;
 })();
