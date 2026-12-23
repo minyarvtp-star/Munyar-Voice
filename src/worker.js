@@ -83,7 +83,7 @@ export class VoiceRoom {
    if(!this.room)return fail(404,"ROOM_NOT_FOUND","الغرفة غير موجودة أو انتهت.");
    if(this.room.ended&&path==="/snapshot")return json({ended:true});
    if(path==="/snapshot"&&req.method==="GET")return this.snapshot(req);
-   if(path==="/join"&&req.method==="POST")return this.join(await req.json());
+   if(path==="/join"&&req.method==="POST")return this.join(await req.json(),req.headers.get("cf-connecting-ip")||"unknown");
    const token=req.headers.get("x-member-token")||"";
    const member=await this.member(token);
    if(!member)return fail(401,"MEMBERSHIP_REQUIRED","انتهت صلاحية عضويتك. ادخل الغرفة مجدداً.");
@@ -104,11 +104,11 @@ export class VoiceRoom {
  async save(){await this.state.storage.put("room",this.room);const next=this.room.members.length?Date.now()+45000:null;if(next)await this.state.storage.setAlarm(next);else await this.state.storage.deleteAlarm();}
  async member(token){if(!token||token.length<32)return null;const hash=await sha(token);return this.room.members.find(m=>m.tokenHash===hash)||null;}
  async snapshot(req){const token=req.headers.get("x-member-token")||"";const self=await this.member(token);if(!self)return fail(401,"MEMBERSHIP_REQUIRED","يلزم الانضمام إلى الغرفة أولاً.");return json({room:{id:this.room.id,name:this.room.name,topic:this.room.topic,type:this.room.type,isPrivate:this.room.isPrivate},participants:this.room.members.map(({tokenHash,producerSession,consumerSession,subscribed,...m})=>m),messages:this.room.messages,voiceConfigured:!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN),selfId:self?.id||null,ended:this.room.ended});}
- async join(body){
+ async join(body,ip="unknown"){
   if(this.room.ended)return fail(410,"ROOM_ENDED","انتهت هذه الغرفة.");
   const token=String(body.memberToken||"");if(token.length<32)return fail(400,"TOKEN_INVALID","رمز العضوية غير صالح.");
   const hash=await sha(token);if(this.room.banned.includes(hash))return fail(403,"BANNED","لا يمكنك دخول هذه الغرفة.");
-  if(this.room.isPrivate&&!body.isOwner){const pin=String(body.pin||"");if(await sha(pin)!==this.room.pinHash)return fail(403,"PIN_INVALID","رمز الغرفة غير صحيح.");}
+  if(this.room.isPrivate&&!body.isOwner){const pin=String(body.pin||"");const ipKey=await sha(ip);const attempts=this.room.pinAttempts||{};const now=Date.now();const recent=(attempts[ipKey]||[]).filter(t=>t>now-900000);if(recent.length>=8)return fail(429,"PIN_RATE_LIMIT","محاولات كثيرة لرمز الدخول. حاول بعد 15 دقيقة.");if(await sha(pin)!==this.room.pinHash){recent.push(now);attempts[ipKey]=recent;this.room.pinAttempts=attempts;await this.save();return fail(403,"PIN_INVALID","رمز الغرفة غير صحيح.");}delete attempts[ipKey];this.room.pinAttempts=attempts;}
   let member=this.room.members.find(m=>m.tokenHash===hash);
   if(member){await this.closeMember(member);member.producerSession=null;member.consumerSession=null;if(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN){member.producerSession=await this.newSfuSession();member.consumerSession=await this.newSfuSession();}member.published=false;member.subscribed=[];member.lastSeen=Date.now();await this.save();return json({participantId:member.id,role:member.role,voiceConfigured:!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN)});}
   if(this.room.members.length>=30)return fail(409,"ROOM_FULL","الغرفة وصلت للحد الأقصى (30 مشاركاً).");
