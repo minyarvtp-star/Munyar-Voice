@@ -17,6 +17,8 @@ jobs:
           node-version: 22
       - name: Install Wrangler
         run: npm install
+      - name: Validate source
+        run: npm run check
       - name: Check setup has not already run
         env:
           GH_TOKEN: ${{ github.token }}
