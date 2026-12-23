@@ -107,7 +107,7 @@ export class VoiceRoom {
   const hash=await sha(token);if(this.room.banned.includes(hash))return fail(403,"BANNED","لا يمكنك دخول هذه الغرفة.");
   if(this.room.isPrivate&&!body.isOwner){const pin=String(body.pin||"");if(await sha(pin)!==this.room.pinHash)return fail(403,"PIN_INVALID","رمز الغرفة غير صحيح.");}
   let member=this.room.members.find(m=>m.tokenHash===hash);
-  if(member){member.lastSeen=Date.now();await this.save();return json({participantId:member.id,role:member.role,voiceConfigured:!!this.env.REALTIME_SFU_BEARER_TOKEN});}
+  if(member){await this.closeMember(member);member.producerSession=null;member.consumerSession=null;if(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN){member.producerSession=await this.newSfuSession();member.consumerSession=await this.newSfuSession();}member.published=false;member.subscribed=[];member.lastSeen=Date.now();await this.save();return json({participantId:member.id,role:member.role,voiceConfigured:!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN)});}
   if(this.room.members.length>=30)return fail(409,"ROOM_FULL","الغرفة وصلت للحد الأقصى (30 مشاركاً).");
   const voiceConfigured=!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN);
   let producerSession=null,consumerSession=null;
