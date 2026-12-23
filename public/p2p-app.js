@@ -82,6 +82,8 @@ function wireUI(){
  $("backLobby").onclick=()=>leaveRoom();
  $("copyInvite").onclick=async()=>{const url=new URL(location.href);url.searchParams.set("room",activeRoomId);try{await navigator.clipboard.writeText(url.toString());toast("تم نسخ رابط الدعوة.");}catch{prompt("انسخ رابط الدعوة:",url.toString());}};
  $("chatForm").onsubmit=sendMessage;
+  $("emojiToggle").onclick=()=>show("emojiPicker", $("emojiPicker").classList.contains("hidden"));
+  $("emojiPicker").querySelectorAll("button").forEach(button=>button.onclick=()=>{const input=$("chatInput"),emoji=button.textContent,start=input.selectionStart??input.value.length,end=input.selectionEnd??input.value.length;input.value=input.value.slice(0,start)+emoji+input.value.slice(end);input.focus();input.setSelectionRange(start+emoji.length,start+emoji.length);show("emojiPicker",false);});
  $("reportRoom").onclick=submitReport;
  $("viewReports").onclick=viewReports;
  $("discoverNav").onclick=()=>$("roomSearch").focus();
@@ -221,6 +223,7 @@ async function leaveRoom(kicked=false){
  show("roomScreen",false);$("lobby").classList.remove("hidden");history.replaceState(null,"",location.pathname);toast(kicked?"تم إخراجك من الغرفة.":"غادرت الغرفة.");
 }
 window.addEventListener("pagehide",()=>{if(engine)engine.stop();});
-window.addEventListener("online",()=>{if(activeRoomId)toast("عاد اتصال الإنترنت. إذا انقطع الصوت أعد دخول الغرفة.");});
+window.addEventListener("online",()=>{if(activeRoomId){toast("عاد اتصال الإنترنت. جارٍ استعادة الصوت…");engine?.recoverAll?.();}});
+window.addEventListener("visibilitychange",()=>{if(!document.hidden&&activeRoomId)engine?.recoverAll?.();});
 boot();
 })();
