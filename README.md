@@ -26,7 +26,7 @@
 ## إعداد Cloudflare الآلي (مرة واحدة)
 
 1. أنشئ Cloudflare API Token بصلاحيتين على الحساب:
-   - **Workers Scripts: Edit** لنشر التطبيق.
+   - **Workers Admin** لإنشاء Worker ونشره وإدارة إعداداته.
    - **Realtime Admin** لإنشاء تطبيق SFU ومفتاح TURN.
 2. في GitHub افتح المستودع ثم **Settings → Secrets and variables → Actions**، وأضف Repository secrets:
    - `CLOUDFLARE_API_TOKEN`: رمز Cloudflare API الذي أنشأته.
@@ -59,7 +59,7 @@ npm run dev
 النشر المستهدف هو Cloudflare Workers مع Static Assets وDurable Objects. GitHub Pages ليس خادم التطبيق ولا يشغّل Durable Objects أو إشارات WebRTC. رابط Worker النهائي يظهر في سجل GitHub Actions بعد أول نشر ناجح.
 
 ## حدود الخطة المجانية والتكلفة
-لدى Cloudflare Realtime SFU حصة نقل بيانات صادرة مجانية شهرية وفق صفحة الأسعار، وبعد تجاوزها توجد تكلفة لكل GB. راجع الأسعار الحالية قبل فتح الخدمة للجمهور، واضبط تنبيهات وحدود الإنفاق في Cloudflare.
+خطة Workers المجانية تتضمن 100,000 طلب Worker يومياً، كما أن Durable Objects لها حصة مجانية مستقلة تشمل 100,000 طلب يومياً و13,000 GB-s يومياً. لدى Realtime SFU وTURN حصة مشتركة قدرها 1,000 GB من البيانات الصادرة شهرياً، ثم 0.05 دولار لكل GB. رسائل WebSocket إلى Durable Objects تُحتسب ضمن طلبات Durable Objects؛ لذلك المجانية مناسبة لبدء صغير وليست ضماناً لتشغيل جمهور كبير بلا تكلفة. راجع الأسعار الحالية واضبط Spending Limits والتنبيهات قبل الإطلاق العام.
 
 ## الأمان والخصوصية
 - رمز العضوية العشوائي يُخزن على الخادم كـ SHA-256 hash فقط.
