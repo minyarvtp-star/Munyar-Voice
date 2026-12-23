@@ -128,6 +128,7 @@ export class VoiceRoom {
   if(!["owner","moderator","speaker"].includes(member.role))return fail(403,"MIC_PERMISSION_REQUIRED","أنت مستمع حالياً. ارفع يدك وانتظر موافقة المشرف.");
   if(!member.producerSession)return fail(503,"VOICE_NOT_CONFIGURED","خدمة الصوت لم تُربط بعد.");
   if(member.published)return fail(409,"ALREADY_PUBLISHED","الميكروفون متصل بالفعل.");
+  if(this.room.members.filter(m=>m.published).length>=8)return fail(409,"SPEAKER_LIMIT","اكتمل عدد المتحدثين في الغرفة حالياً.");
   if(member.muted)return fail(403,"MUTED","تم كتم الميكروفون من إدارة الغرفة.");
   const sdp=body.sessionDescription;const mid=String(body.mid||"");
   if(!sdp||sdp.type!=="offer"||!sdp.sdp||!mid)return fail(400,"OFFER_INVALID","بيانات الاتصال الصوتي غير صالحة.");
