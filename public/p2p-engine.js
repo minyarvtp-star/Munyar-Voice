@@ -11,12 +11,13 @@ class MunyarP2P{
  constructor(db,uid,roomId,onTrack,onState){
   this.db=db;this.uid=uid;this.roomId=roomId;this.onTrack=onTrack||(()=>{});this.onState=onState||(()=>{});
   this.peers=new Map();this.stream=null;this.signalRef=db.ref("roomData/"+roomId+"/signals");this.memberRef=db.ref("roomData/"+roomId+"/members");
-  this.signalCallback=null;this.memberAdded=null;this.memberRemoved=null;this.seen=new Set();this.stopped=false;
+  this.signalCallback=null;this.memberAdded=null;this.memberRemoved=null;this.seen=new Set();this.retryCounts=new Map();this.stopped=false;
  }
  async start(){
   this.stopped=false;
   this.signalCallback=snapshot=>this.handleSignal(snapshot).catch(error=>this.onState("تعذّر استقبال إشارة الاتصال: "+error.message));
   this.signalRef.child(this.uid).on("child_added",this.signalCallback);
+  this.pruneStaleSignals().catch(()=>{});
   this.memberAdded=snapshot=>{
    const peerId=snapshot.key;
    if(peerId!==this.uid&&this.uid.localeCompare(peerId)<0)this.ensurePeer(peerId,true).catch(error=>this.onState("تعذّر بدء اتصال مشارك: "+error.message));
@@ -54,17 +55,20 @@ class MunyarP2P{
   if(this.peers.size>=MAX_REMOTE_PEERS){this.onState("وصلت الغرفة إلى الحد التجريبي: 6 مشاركين.");return null;}
   const pc=new RTCPeerConnection({iceServers:ICE_SERVERS,bundlePolicy:"max-bundle"});
   const audioTransceiver=pc.addTransceiver("audio",{direction:"sendrecv"});
-  const state={pc,audioTransceiver,candidates:[],retryTimer:null,closed:false};
+  const state={pc,audioTransceiver,candidates:[],closed:false};
   this.peers.set(peerId,state);
   pc.ontrack=event=>this.onTrack(peerId,event.streams[0]||new MediaStream([event.track]));
   pc.onconnectionstatechange=()=>{
    if(this.stopped||state.closed)return;
    this.onState("حالة الصوت مع المشارك: "+pc.connectionState);
+   if(pc.connectionState==="connected"){this.retryCounts.delete(peerId);return;}
    if(pc.connectionState==="failed"){
+    const attempt=(this.retryCounts.get(peerId)||0)+1;this.retryCounts.set(peerId,attempt);
     this.closePeer(peerId);
-    state.retryTimer=setTimeout(()=>{
+    if(attempt<=3)setTimeout(()=>{
      if(!this.stopped&&this.uid.localeCompare(peerId)<0)this.ensurePeer(peerId,true).catch(error=>this.onState(error.message));
-    },1800);
+    },1500*attempt);
+    else this.onState("تعذّر إنشاء اتصال مباشر بعد عدة محاولات. قد تتطلب هذه الشبكة خادم TURN.");
    }
   };
   pc.onicecandidate=event=>{
@@ -82,6 +86,13 @@ class MunyarP2P{
    }catch(error){this.closePeer(peerId);throw error;}
   }
   return state;
+ }
+ async pruneStaleSignals(){
+  const snapshot=await this.signalRef.child(this.uid).once("value");
+  const entries=snapshot.val()||{},cutoff=Date.now()-SIGNAL_TTL_MS;
+  const removals=[];
+  for(const [id,item] of Object.entries(entries))if(!item?.createdAt||item.createdAt<cutoff)removals.push(snapshot.ref.child(id).remove());
+  await Promise.all(removals);
  }
  async send(targetUid,payload){
   if(this.stopped)return;
@@ -121,7 +132,7 @@ class MunyarP2P{
  }
  closePeer(peerId){
   const state=this.peers.get(peerId);if(!state)return;
-  state.closed=true;if(state.retryTimer)clearTimeout(state.retryTimer);
+  state.closed=true;
   state.pc.ontrack=null;state.pc.onicecandidate=null;state.pc.onconnectionstatechange=null;
   state.pc.close();this.peers.delete(peerId);this.onTrack(peerId,null);
  }
