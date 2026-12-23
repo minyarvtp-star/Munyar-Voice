@@ -15,7 +15,7 @@
 <section id="lobby">
 <div class="hero"><div><span class="eyebrow">✦ مساحتك تبدأ بصوتك</span><h1>صوتك يوصل…<br><em>وأصحابك أقرب</em></h1><p>ادخل غرفتك المفضلة، شارك الحديث، واصنع لحظات تستحق التذكر.</p></div><button class="primary large" id="createOpen">＋ أنشئ غرفتك</button></div>
 <div class="metrics"><div><b id="roomCount">—</b><span>غرف متاحة</span></div><div><b>30</b><span>مشارك كحد أقصى</span></div><div><b>LIVE</b><span>تواصل مباشر</span></div></div>
-<div class="section-head"><div><span class="eyebrow">اكتشف مجتمعنا</span><h2>الغرف النشطة</h2></div><div class="filters"><button class="filter active" data-type="all">الكل</button><button class="filter" data-type="chat">سوالف</button><button class="filter" data-type="music">موسيقى</button><button class="filter" data-type="games">ألعاب</button></div></div>
+<div class="section-head"><div><span class="eyebrow">اكتشف مجتمعنا</span><h2>الغرف النشطة</h2></div><div class="filters"><input id="roomSearch" class="room-search" placeholder="ابحث عن غرفة…"><button class="filter active" data-type="all">الكل</button><button class="filter" data-type="chat">سوالف</button><button class="filter" data-type="music">موسيقى</button><button class="filter" data-type="games">ألعاب</button></div></div>
 <div id="rooms" class="room-grid"><div class="loading">نبحث عن غرف نشطة…</div></div>
 </section>
 <section id="roomScreen" class="hidden">
@@ -23,7 +23,7 @@
 <div class="room-heading"><div><span class="eyebrow">MUNYAR VOICE ROOM</span><h1 id="activeRoomName">اسم الغرفة</h1><p id="activeRoomTopic"></p></div><span class="room-category" id="activeRoomType">دردشة</span></div>
 <div id="voiceNotice" class="notice hidden"></div>
 <div class="room-layout">
-<div class="stage-panel"><div class="panel-title"><h3>المتواجدون</h3><span id="participantCount">0 مشارك</span></div><div id="participants" class="participants"></div><div class="controls"><button id="micToggle" class="control mic" disabled><span>🎙</span><b>الميكروفون</b></button><button id="handToggle" class="control"><span>✋</span><b>رفع اليد</b></button><button id="leaveRoom" class="control leave"><span>↗</span><b>مغادرة</b></button></div><p class="hint" id="connectionStatus">بانتظار تهيئة الاتصال الصوتي…</p></div>
+<div class="stage-panel"><div class="panel-title"><h3>المتواجدون</h3><span id="participantCount">0 مشارك</span></div><div id="participants" class="participants"></div><div class="controls"><button id="micToggle" class="control mic" disabled><span>🎙</span><b>الميكروفون</b></button><button id="handToggle" class="control"><span>✋</span><b>رفع اليد</b></button><button id="reportRoom" class="control"><span>⚑</span><b>إبلاغ</b></button><button id="leaveRoom" class="control leave"><span>↗</span><b>مغادرة</b></button></div><p class="hint" id="connectionStatus">بانتظار تهيئة الاتصال الصوتي…</p></div>
 <aside class="chat-panel"><div class="panel-title"><h3>المحادثة</h3><span>رسائل مؤقتة</span></div><div id="chatMessages" class="chat-messages"></div><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="500" placeholder="اكتب رسالة…" autocomplete="off"><button class="primary" aria-label="إرسال">➤</button></form></aside>
 </div>
 </section>
