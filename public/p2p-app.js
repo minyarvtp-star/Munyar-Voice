@@ -119,14 +119,17 @@ async function enterRoom(id,meta,isOwner){
  $("connectionStatus").textContent="جارٍ تجهيز الاتصال الصوتي…";show("voiceNotice",false);
  $("micToggle").disabled=false;$("micToggle").classList.remove("active");$("micToggle").innerHTML="<i data-lucide=\"mic\"></i><b>تشغيل الميكروفون</b>";refreshIcons();
  $("handToggle").classList.remove("active");
- await roomRef.child("members/"+user.uid).onDisconnect().remove();
- engine=new MunyarP2P(db,user.uid,id,(peer,stream)=>attachAudio(peer,stream),message=>$("connectionStatus").textContent=message);
- roomRef.child("members").on("value",snapshot=>handleMembers(snapshot.val()||{}));
- if(roomMeta.ownerId===user.uid)roomRef.child("moderation").on("value",snapshot=>{moderationCache=snapshot.val()||{};renderMembers(membersCache);});
- roomRef.child("moderation/"+user.uid).on("value",snapshot=>applyOwnerMute(snapshot.child("muted").val()===true));
- roomRef.child("messages").limitToLast(80).on("value",snapshot=>renderMessages(snapshot.val()||{}),error=>toast("تعذرت قراءة المحادثة: "+error.message));
- try{await engine.start();refreshIcons();}
- catch(error){console.error("room startup failed",error);toast("تعذّر تجهيز الغرفة: "+(error.message||"خطأ اتصال"));await leaveRoom(false);}
+ try{
+  await roomRef.child("members/"+user.uid).onDisconnect().remove();
+  engine=new MunyarP2P(db,user.uid,id,(peer,stream)=>attachAudio(peer,stream),message=>$("connectionStatus").textContent=message);
+  roomRef.child("members").on("value",snapshot=>handleMembers(snapshot.val()||{}),error=>toast("تعذّر تحديث قائمة المشاركين: "+error.message));
+  if(roomMeta.ownerId===user.uid)roomRef.child("moderation").on("value",snapshot=>{moderationCache=snapshot.val()||{};renderMembers(membersCache);},error=>toast("تعذّر تحميل أدوات الإدارة."));
+  roomRef.child("moderation/"+user.uid).on("value",snapshot=>applyOwnerMute(snapshot.child("muted").val()===true));
+  roomRef.child("messages").limitToLast(80).on("value",snapshot=>renderMessages(snapshot.val()||{}),error=>toast("تعذرت قراءة المحادثة: "+error.message));
+  await engine.start();refreshIcons();return true;
+ }catch(error){
+  console.error("room startup failed",error);toast("تعذّر تجهيز الغرفة: "+(error.message||"خطأ اتصال"));await leaveRoom(false);return false;
+ }
 }
 function attachAudio(peer,stream){
  let audio=$("audio-"+peer);
