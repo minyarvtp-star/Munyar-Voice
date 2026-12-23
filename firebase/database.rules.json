@@ -22,7 +22,7 @@
         "members": {
           ".read": "auth != null && root.child('publicRooms').child($roomId).exists()",
           "$uid": {
-            ".write": "auth != null && root.child('publicRooms').child($roomId).exists() && (auth.uid === root.child('roomData').child($roomId).child('ownerId').val() || (auth.uid === $uid && (data.exists() || root.child('roomData').child($roomId).child('members').numChildren() < 6) && (!newData.exists() || root.child('roomData').child($roomId).child('moderation').child($uid).child('blocked').val() !== true)))",
+            ".write": "auth != null && root.child('publicRooms').child($roomId).exists() && (auth.uid === root.child('roomData').child($roomId).child('ownerId').val() || (auth.uid === $uid && (!newData.exists() || root.child('roomData').child($roomId).child('moderation').child($uid).child('blocked').val() !== true)))",
             ".validate": "!newData.exists() || (newData.hasChildren(['name','role','joinedAt']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('joinedAt').isNumber() && newData.child('joinedAt').val() <= now + 10000 && newData.child('joinedAt').val() >= now - 120000 && ((auth.uid === root.child('roomData').child($roomId).child('ownerId').val() && $uid === auth.uid && newData.child('role').val() === 'owner') || (newData.child('role').val() === 'speaker')) && (!newData.child('handRaised').exists() || newData.child('handRaised').isBoolean()))"
           }
         },
