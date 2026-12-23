@@ -21,23 +21,19 @@
 - Node.js 22.12 أو أحدث للتطوير المحلي.
 - تطبيق Cloudflare Realtime SFU.
 
-## إعداد Cloudflare Realtime SFU
-1. من لوحة Cloudflare افتح **Realtime → Serverless SFU** وأنشئ تطبيقاً باسم `MUNYAR-VOICE-PRODUCTION`.
-2. احتفظ بـ **App ID** و **App Secret**. لا تضع App Secret في أي ملف أو رسالة أو كود متصفح.
-3. في GitHub افتح المستودع ثم **Settings → Secrets and variables → Actions**.
-4. أضف Repository secrets:
-   - `CLOUDFLARE_API_TOKEN`: رمز API بصلاحية نشر Workers.
-   - `CLOUDFLARE_ACCOUNT_ID`: معرّف حساب Cloudflare.
-   - `REALTIME_SFU_BEARER_TOKEN`: App Secret الخاص بتطبيق Realtime SFU.
-5. أنشئ TURN key من Cloudflare Realtime → TURN أو بالأمر `npx cf realtime turn keys create --name munyar-voice-turn`، ثم أضف Repository secrets:
-   - `TURN_KEY_ID`: معرّف TURN key.
-   - `TURN_KEY_API_TOKEN`: سر TURN key (لا تضعه في الكود).
-6. أضف Repository variables:
-   - `REALTIME_SFU_APP_ID`: App ID الخاص بتطبيق Realtime SFU.
-   - `CLOUDFLARE_DEPLOY_ENABLED`: القيمة `true` بعد التأكد من إضافة الأسرار أعلاه.
-7. ادفع أي تحديث إلى فرع `main` أو شغّل workflow **MUNYAR VOICE CI and Deploy** يدوياً. بدون تفعيل متغير النشر سيعمل فحص الكود فقط ولن ينشر التطبيق.
+## إعداد Cloudflare الآلي (مرة واحدة)
 
-لا تشارك أي secret داخل المحادثة أو في Issues أو ملفات المستودع العامة. إذا سبق أن كُشف مفتاح، ألغِه وأنشئ بديلاً.
+1. أنشئ Cloudflare API Token بصلاحيتين على الحساب:
+   - **Workers Scripts: Edit** لنشر التطبيق.
+   - **Realtime Admin** لإنشاء تطبيق SFU ومفتاح TURN.
+2. في GitHub افتح المستودع ثم **Settings → Secrets and variables → Actions**، وأضف Repository secrets:
+   - `CLOUDFLARE_API_TOKEN`: رمز Cloudflare API الذي أنشأته.
+   - `CLOUDFLARE_ACCOUNT_ID`: معرّف حساب Cloudflare.
+3. افتح تبويب **Actions** في GitHub، اختر workflow **One-time Cloudflare setup** ثم **Run workflow**.
+4. سينشئ الإعداد تلقائياً تطبيق Realtime SFU ومفتاح TURN، وينشر Worker، ويضع مفاتيح SFU/TURN كـ Worker secrets. لا يطبع المفاتيح في سجل التنفيذ.
+5. بعد نجاح الإعداد، كل تحديث على فرع `main` يشغّل الفحص ثم ينشر النسخة الجديدة تلقائياً.
+
+**شغّل الإعداد الآلي مرة واحدة فقط.** إذا كان متغير `REALTIME_SFU_APP_ID` موجوداً مسبقاً، سيرفض الإعداد إنشاء موارد مكررة. لا ترسل Cloudflare API Token أو App Secret أو TURN secret داخل المحادثة أو في ملفات المستودع.
 
 ## تشغيل محلي
 ```bash
