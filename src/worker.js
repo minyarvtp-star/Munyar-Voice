@@ -31,9 +31,13 @@ export default {
     if(!created.ok) return created;
     const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
     const init=await stub.fetch("https://room/init",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...room,pinHash:isPrivate?await sha(pin):null})});
-    if(!init.ok) return init;
+    if(!init.ok){await stub.fetch("https://room/abort",{method:"POST"}).catch(()=>{});await directory.fetch("https://directory/update",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id,participants:0})}).catch(()=>{});return init;}
     const joined=await stub.fetch("https://room/join-owner",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({memberToken:ownerToken,displayName:String(body.displayName||"صاحب الغرفة").trim().slice(0,24)})});
-    if(!joined.ok)return joined;
+    if(!joined.ok){
+     await stub.fetch("https://room/abort",{method:"POST"}).catch(()=>{});
+     await directory.fetch("https://directory/update",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id,participants:0})}).catch(()=>{});
+     return joined;
+    }
     const data=await joined.json();
     return json({room,data},201);
    }
@@ -82,6 +86,10 @@ export class VoiceRoom {
   await this.ready;const path=new URL(req.url).pathname;
   try{
    if(path==="/init"&&req.method==="POST")return this.init(await req.json());
+   if(path==="/abort"&&req.method==="POST"){
+    if(this.room){for(const member of [...this.room.members])await this.closeMember(member);await this.state.storage.deleteAll();this.room=null;}
+    return json({ok:true});
+   }
    if(!this.room)return fail(404,"ROOM_NOT_FOUND","الغرفة غير موجودة أو انتهت.");
    if(this.room.ended&&path==="/snapshot")return json({ended:true});
    if(path==="/ws"&&req.method==="GET")return this.openSocket(req);
@@ -126,7 +134,7 @@ export class VoiceRoom {
   if(this.room.members.length>=30)return fail(409,"ROOM_FULL","الغرفة وصلت للحد الأقصى (30 مشاركاً).");
   const voiceConfigured=!!(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN);
   let producerSession=null,consumerSession=null;
-  if(voiceConfigured){if(isOwner)producerSession=await this.newSfuSession();consumerSession=await this.newSfuSession();}
+  if(voiceConfigured){try{if(isOwner)producerSession=await this.newSfuSession();consumerSession=await this.newSfuSession();}catch(error){await this.closeMember({producerSession,consumerSession});throw error;}}
   member={id:randomId(6),tokenHash:hash,name:String(body.displayName||"ضيف").trim().slice(0,24)||"ضيف",role:isOwner?"owner":"listener",muted:false,raisedHand:false,lastSeen:Date.now(),producerSession,consumerSession,published:false,subscribed:[]};
   this.room.members.push(member);await this.save();await this.updateDirectory();
   return json({participantId:member.id,role:member.role,voiceConfigured});

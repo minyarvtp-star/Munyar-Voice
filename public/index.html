@@ -2,15 +2,15 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090d19"><meta name="description" content="MUNYAR VOICE — غرف صوتية تجمع الأصدقاء.">
+<meta name="theme-color" content="#080d14"><meta name="color-scheme" content="dark"><meta name="description" content="MUNYAR VOICE — مساحة صوتية تجمعك بأصحابك."><meta name="application-name" content="MUNYAR VOICE">
 <title>MUNYAR VOICE</title>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="top"><a class="brand" href="/"><span class="brand-icon">♬</span><span><b>MUNYAR VOICE</b><small>YOUR VOICE · YOUR WORLD</small></span></a><div class="top-right"><span id="apiState" class="api-state">جارٍ الاتصال…</span><button class="profile" id="profileButton"><span id="avatar">م</span><span id="displayLabel">ضيف</span></button></div></header>
+<header class="top"><a class="brand" href="/"><span class="brand-icon"><i data-lucide="audio-lines"></i></span><span><b>MUNYAR VOICE</b><small>YOUR VOICE · YOUR WORLD</small></span></a><div class="top-right"><span id="apiState" class="api-state">جارٍ الاتصال…</span><button class="profile" id="profileButton"><span id="avatar">م</span><span id="displayLabel">ضيف</span></button></div></header>
 <main class="wrap">
 <section id="lobby">
 <div class="hero"><div><span class="eyebrow">✦ مساحتك تبدأ بصوتك</span><h1>صوتك يوصل…<br><em>وأصحابك أقرب</em></h1><p>ادخل غرفتك المفضلة، شارك الحديث، واصنع لحظات تستحق التذكر.</p></div><button class="primary large" id="createOpen">＋ أنشئ غرفتك</button></div>
@@ -29,9 +29,11 @@
 </section>
 </main>
 <footer class="legal-links"><a href="/privacy.html">سياسة الخصوصية</a><a href="/terms.html">شروط الاستخدام</a></footer>
-<nav class="bottom-nav"><a class="selected" href="/" id="homeNav"><span>⌂</span>الرئيسية</a><button id="discoverNav"><span>⌕</span>اكتشف</button><button id="navCreate"><span>⊕</span>إنشاء</button><button id="navProfile"><span>◉</span>حسابي</button></nav>
+<nav class="bottom-nav"><a class="selected" href="/" id="homeNav"><span><i data-lucide="house"></i></span>الرئيسية</a><button id="discoverNav"><span><i data-lucide="compass"></i></span>اكتشف</button><button id="navCreate"><span><i data-lucide="plus-circle"></i></span>إنشاء</button><button id="navProfile"><span><i data-lucide="user-round"></i></span>حسابي</button></nav>
 <div id="createDialog" class="overlay hidden"><form class="dialog" id="createForm"><button type="button" class="close" data-close>×</button><span class="eyebrow">ابدأ مساحتك الخاصة</span><h2>إنشاء غرفة</h2><label>اسم الغرفة<input name="name" maxlength="48" required placeholder="مثلاً: سهرات الأصدقاء"></label><label>وصف الغرفة<input name="topic" maxlength="90" placeholder="عن ماذا سنتحدث اليوم؟"></label><label>التصنيف<select name="type"><option value="chat">سوالف ودردشة</option><option value="music">موسيقى وطرب</option><option value="games">ألعاب وتحديات</option></select></label><label class="check"><input name="isPrivate" type="checkbox" id="privateCheck"> غرفة خاصة برمز دخول</label><label id="pinWrap" class="hidden">رمز الدخول (4–8 أرقام)<input name="pin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="••••"></label><button class="primary full" type="submit">إنشاء ودخول الغرفة</button><p class="fine">الغرف والرسائل مؤقتة، ولا يتم تسجيل الصوت.</p></form></div>
+<div id="joinDialog" class="overlay hidden"><form class="dialog" id="joinForm"><button type="button" class="close" data-close aria-label="إغلاق">×</button><span class="eyebrow">أهلاً بعودتك</span><h2>الانضمام إلى غرفة</h2><p id="joinRoomTitle" class="fine" style="text-align:right;margin:0 0 14px">أدخل رمز الغرفة إذا كانت خاصة.</p><label id="joinPinWrap">رمز الدخول (اختياري للغرف العامة)<input id="joinPin" name="pin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="one-time-code" placeholder="أدخل الرمز إن طُلب"></label><button class="primary full" type="submit">متابعة إلى الغرفة</button><p class="fine">لن نطلب منك بيانات شخصية للدخول.</p></form></div>
 <div id="nameDialog" class="overlay hidden"><form class="dialog" id="nameForm"><span class="eyebrow">أهلاً بك في عالم منيار</span><h2>كيف نُناديك؟</h2><label>اسم العرض<input name="displayName" maxlength="24" required placeholder="اكتب اسماً مستعاراً"></label><button class="primary full">متابعة</button><p class="fine">لا نطلب اسمك الحقيقي أو رقم هاتفك.</p></form></div>
 <div id="toast" class="toast"></div>
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
 <script src="/app.js" defer></script>
 </body></html>
