@@ -27,7 +27,7 @@ export default {
     if(isPrivate && !/^\d{4,8}$/.test(pin)) return fail(400,"INVALID_PIN","رمز الغرفة الخاصة يجب أن يكون من 4 إلى 8 أرقام.");
     const id=randomId(16);
     const room={id,name,topic,type,isPrivate,createdAt:Date.now(),participants:0};
-    const created=await directory.fetch("https://directory/create",{method:"POST",body:JSON.stringify(room),headers:{"content-type":"application/json"}});
+    const created=await directory.fetch("https://directory/create",{method:"POST",body:JSON.stringify(room),headers:{"content-type":"application/json","x-client-ip":request.headers.get("cf-connecting-ip")||"unknown"}});
     if(!created.ok) return created;
     const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
     const init=await stub.fetch("https://room/init",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...room,pinHash:isPrivate?await sha(pin):null})});
@@ -61,7 +61,7 @@ export class RoomDirectory {
    return json(Object.values(rooms).filter(r=>!r.isPrivate&&r.participants>0).sort((a,b)=>b.participants-a.participants));
   }
   if(url.pathname==="/create"&&req.method==="POST"){
-   const room=await req.json();const rooms=await this.state.storage.get("rooms")||{};
+   const room=await req.json();const ip=req.headers.get("x-client-ip")||"unknown";const now=Date.now();const rates=await this.state.storage.get("createRates")||{};const recent=(rates[ip]||[]).filter(t=>t>now-600000);if(recent.length>=5)return fail(429,"ROOM_CREATE_RATE_LIMIT","أنشأت غرفاً كثيرة خلال وقت قصير. حاول بعد قليل.");recent.push(now);rates[ip]=recent;for(const key of Object.keys(rates))if(!rates[key].some(t=>t>now-600000))delete rates[key];await this.state.storage.put("createRates",rates);const rooms=await this.state.storage.get("rooms")||{};
    rooms[room.id]=room;await this.state.storage.put("rooms",rooms);return json({ok:true});
   }
   if(url.pathname==="/update"&&req.method==="POST"){
@@ -142,7 +142,7 @@ export class VoiceRoom {
   await this.sfu("/sessions/"+member.consumerSession+"/renegotiate",{method:"PUT",body:JSON.stringify({sessionDescription:answer})});
   return json({ok:true});
  }
- async chat(member,body){const message=String(body.message||"").trim();if(!message||message.length>500)return fail(400,"MESSAGE_INVALID","الرسالة فارغة أو طويلة.");this.room.messages.push({id:randomId(5),participantId:member.id,name:member.name,text:message,at:Date.now()});this.room.messages=this.room.messages.slice(-80);await this.save();return json({ok:true});}
+ async chat(member,body){const message=String(body.message||"").trim();if(!message||message.length>500)return fail(400,"MESSAGE_INVALID","الرسالة فارغة أو طويلة.");const now=Date.now();if(member.lastMessageAt&&now-member.lastMessageAt<900)return fail(429,"CHAT_RATE_LIMIT","أرسل الرسائل بوتيرة أبطأ.");member.lastMessageAt=now;this.room.messages.push({id:randomId(5),participantId:member.id,name:member.name,text:message,at:Date.now()});this.room.messages=this.room.messages.slice(-80);await this.save();return json({ok:true});}
  async moderate(actor,body){
   if(!["owner","moderator"].includes(actor.role))return fail(403,"FORBIDDEN","لا تملك صلاحية الإدارة.");
   const target=this.room.members.find(m=>m.id===body.participantId);if(!target)return fail(404,"MEMBER_NOT_FOUND","المشارك غير موجود.");
