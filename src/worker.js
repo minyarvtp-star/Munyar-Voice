@@ -53,8 +53,9 @@ export default {
 };
 
 export class RoomDirectory {
- constructor(state){this.state=state;}
- async fetch(req){
+ constructor(state){this.state=state;this.queue=Promise.resolve();}
+ fetch(req){const task=this.queue.then(()=>this.handle(req));this.queue=task.catch(()=>{});return task;}
+ async handle(req){
   const url=new URL(req.url);
   if(url.pathname==="/list"&&req.method==="GET"){
    const rooms=await this.state.storage.get("rooms")||{};
@@ -73,8 +74,9 @@ export class RoomDirectory {
 }
 
 export class VoiceRoom {
- constructor(state,env){this.state=state;this.env=env;this.ready=this.state.blockConcurrencyWhile(async()=>{this.room=await this.state.storage.get("room")||null;});}
- async fetch(req){
+ constructor(state,env){this.state=state;this.env=env;this.queue=Promise.resolve();this.ready=this.state.blockConcurrencyWhile(async()=>{this.room=await this.state.storage.get("room")||null;});}
+ fetch(req){const task=this.queue.then(()=>this.handle(req));this.queue=task.catch(()=>{});return task;}
+ async handle(req){
   await this.ready;const path=new URL(req.url).pathname;
   try{
    if(path==="/init"&&req.method==="POST")return this.init(await req.json());
