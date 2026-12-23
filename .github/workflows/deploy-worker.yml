@@ -1,0 +1,47 @@
+name: Deploy MUNYAR VOICE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: munyar-voice-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm install
+      - name: Validate project
+        run: npm run check
+      - name: Configure SFU secret
+        if: ${{ secrets.REALTIME_SFU_BEARER_TOKEN != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REALTIME_SFU_BEARER_TOKEN: ${{ secrets.REALTIME_SFU_BEARER_TOKEN }}
+        run: printf '%s' "$REALTIME_SFU_BEARER_TOKEN" | npx wrangler secret put REALTIME_SFU_BEARER_TOKEN
+      - name: Deploy Worker and assets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REALTIME_SFU_APP_ID: ${{ vars.REALTIME_SFU_APP_ID }}
+        run: |
+          if [ -n "$REALTIME_SFU_APP_ID" ]; then
+            npx wrangler deploy --var "REALTIME_SFU_APP_ID:$REALTIME_SFU_APP_ID"
+          else
+            npx wrangler deploy
+          fi
