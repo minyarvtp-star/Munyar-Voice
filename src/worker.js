@@ -37,7 +37,7 @@ export default {
     const data=await joined.json();
     return json({room,data},201);
    }
-   const match=url.pathname.match(/^\/api\/rooms\/([a-f0-9]{32})\/(snapshot|join|heartbeat|leave|chat|moderate|hand|publish|subscribe|renegotiate|report|turn)$/);
+   const match=url.pathname.match(/^\/api\/rooms\/([a-f0-9]{32})\/(snapshot|join|heartbeat|leave|chat|moderate|hand|publish|unpublish|subscribe|renegotiate|report|turn)$/);
    if(match){
     const [,id,action]=match;
     const stub=env.ROOMS.get(env.ROOMS.idFromName(id));
@@ -96,6 +96,7 @@ export class VoiceRoom {
    if(path==="/moderate"&&req.method==="POST")return this.moderate(member,await req.json());
    if(path==="/hand"&&req.method==="POST"){member.raisedHand=!!(await req.json()).raised;await this.save();return json({ok:true});}
    if(path==="/publish"&&req.method==="POST")return this.publish(member,await req.json());
+   if(path==="/unpublish"&&req.method==="POST")return this.unpublish(member);
    if(path==="/subscribe"&&req.method==="POST")return this.subscribe(member,await req.json());
    if(path==="/renegotiate"&&req.method==="POST")return this.renegotiate(member,await req.json());
    if(path==="/report"&&req.method==="POST")return this.report(member,await req.json());
@@ -124,6 +125,7 @@ export class VoiceRoom {
  }
  async newSfuSession(){const r=await this.sfu("/sessions/new",{method:"POST"});if(!r.sessionId)throw new Error("SFU session missing");return r.sessionId;}
  async sfu(path,init={}){if(!this.env.REALTIME_SFU_APP_ID||!this.env.REALTIME_SFU_BEARER_TOKEN)throw new Error("SFU_NOT_CONFIGURED");const response=await fetch("https://rtc.live.cloudflare.com/v1/apps/"+encodeURIComponent(this.env.REALTIME_SFU_APP_ID)+path,{...init,headers:{authorization:"Bearer "+this.env.REALTIME_SFU_BEARER_TOKEN,"content-type":"application/json",...(init.headers||{})},signal:AbortSignal.timeout(10000)});const data=await response.json().catch(()=>({}));if(!response.ok||data.errorCode||data.errors?.length||data.tracks?.some(t=>t.errorCode||t.error||t.status==="error"))throw new Error("SFU_REQUEST_FAILED");return data;}
+ async unpublish(member){await this.closePublisher(member);if(this.env.REALTIME_SFU_APP_ID&&this.env.REALTIME_SFU_BEARER_TOKEN&&["owner","moderator","speaker"].includes(member.role))member.producerSession=await this.newSfuSession();await this.save();await this.updateDirectory();return json({ok:true});}
  async publish(member,body){
   if(!["owner","moderator","speaker"].includes(member.role))return fail(403,"MIC_PERMISSION_REQUIRED","أنت مستمع حالياً. ارفع يدك وانتظر موافقة المشرف.");
   if(!member.producerSession)return fail(503,"VOICE_NOT_CONFIGURED","خدمة الصوت لم تُربط بعد.");
