@@ -32,7 +32,9 @@ jobs:
           const room = rules.roomData['$roomId'];
           const memberWrite = room.members['$uid']['.write'];
           const signalValidate = room.signals['$targetUid']['$signalId']['.validate'];
-          if (!memberWrite.includes('numChildren() < 6') || !memberWrite.includes('blocked')) throw new Error('Member capacity/ban checks missing');
+          if (memberWrite.includes('numChildren') || !memberWrite.includes('blocked')) throw new Error('Unsupported member rule method or ban check missing');
+          const joinCode = fs.readFileSync('public/p2p-app.js', 'utf8');
+          if (!joinCode.includes('Object.keys(members).length>=6')) throw new Error('Client-side six-member room capacity check missing');
           if (!signalValidate.includes('20000') || !signalValidate.includes('2048')) throw new Error('Signal payload size limits missing');
           if (!room.messages['$messageId']['.validate'].includes('500')) throw new Error('Message size validation missing');
           console.log('Firebase rules security invariants: OK');
