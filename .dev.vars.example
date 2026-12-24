@@ -1,6 +1,0 @@
-# Copy this file to .dev.vars and fill values locally.
-# Never commit .dev.vars or share these values.
-REALTIME_SFU_APP_ID=
-REALTIME_SFU_BEARER_TOKEN=
-TURN_KEY_ID=
-TURN_KEY_API_TOKEN=
