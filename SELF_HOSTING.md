@@ -24,7 +24,7 @@ The browser still requires JavaScript for microphone permissions and the Jitsi I
 
 ## API additions
 - `POST /api/rooms/{id}/ownership` — body: `ownerMemberId`, `newOwnerMemberId`.
-- `DELETE /api/rooms/{id}/members/{memberId}` — body: `ownerMemberId`.
+- `POST /api/rooms/{id}/members` — body: `memberId`; owner-only member directory.\n- `DELETE /api/rooms/{id}/members/{memberId}` — body: `ownerMemberId`.
 - Existing create/join/leave/resume/heartbeat routes remain available.
 
 ## Required configuration
@@ -41,7 +41,7 @@ Never commit a real `.env`, database password or Jitsi secret. Use local environ
 ## Important security boundaries
 - Member IDs are temporary bearer capabilities, not user accounts or strong identity authentication. Anyone who obtains one may act as that member until the room is deleted/expired.
 - Owner-only actions currently authorize using the owner member capability. This is suitable for a controlled prototype, not a substitute for durable user authentication, account recovery or audited admin identity.
-- Rate limiting, abuse reporting/moderation workflows, bans, audit logs and anti-spam controls remain to be completed before an unrestricted public launch.
+- Rate limiting, abuse reporting/moderation workflows, bans, audit logs and anti-spam controls remain to be completed before an unrestricted public launch.\n- The browser client exposes owner-only member listing, member removal and ownership transfer controls. Ownership transfer refreshes the former owner session to revoke its previous Jitsi moderator token; the new owner must resume/reconnect to receive the moderator token.
 - No audio recording is implemented by this application; Jitsi deployment and server logging still require a separate privacy review and retention policy.
 - PostgreSQL data is persistent. Room/member rows are deleted when the last member leaves or the inactivity TTL expires; database backups and disk retention must be configured by the operator.
 
