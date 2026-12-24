@@ -19,6 +19,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
+      - name: Install web dependencies
+        run: npm ci
       - name: Validate web application
         run: npm run check
 
@@ -33,5 +36,18 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Build Java API
+      - name: Verify Java API and database integration tests
         run: mvn -B -f server/pom.xml verify
+
+  validate-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate Docker Compose configuration
+        env:
+          DATABASE_PASSWORD: ci-only-placeholder-password
+          JITSI_DOMAIN: meet.example.test
+          JITSI_APP_ID: munyar-ci
+          JITSI_APP_SECRET: ci-only-placeholder-secret-0123456789
+        run: docker compose -f docker-compose.selfhosted.yml config --quiet
