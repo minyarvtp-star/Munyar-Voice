@@ -14,14 +14,18 @@ The browser must still use JavaScript for microphone permissions and the Jitsi I
 ## What is implemented in this branch
 - Java REST endpoints for health, listing public rooms, creating rooms, joining and leaving.
 - Jitsi JWT generation with an application secret.
+- `POST /api/rooms/{id}/resume` renews the member token for an existing temporary membership.
+- `POST /api/rooms/{id}/heartbeat` validates membership and refreshes room activity.
 - BCrypt hashing for private room PINs.
 - Per-member IDs, synchronized membership lifecycle and a server-enforced 30-participant room cap.
+- Session resume endpoint for reloading an active room, plus a membership-checked heartbeat that prevents active rooms expiring while participants remain connected.
 - Scheduled cleanup of inactive rooms and conflict responses when a room is full.
 - A responsive browser UI that loads the Jitsi IFrame API from the configured self-hosted Jitsi domain.
+- Mobile layout refinements, accessible status announcements, automatic lobby refresh, invite-link priority and browser-session recovery.
 - Nginx static hosting and API proxy configuration.
 - Docker build for the Java API, including an Actuator-backed container healthcheck.
 - Compose waits for the API healthcheck before starting the Nginx web edge.
-- Java unit tests for room creation, private PIN validation, last-member cleanup and participant-cap enforcement.
+- Java unit tests for room creation, private PIN validation, last-member cleanup, participant-cap enforcement, session resume and heartbeat membership validation.
 - Latest recorded GitHub Actions run #46 passed both Java and web validation.
 
 ## Known limitations — not production-ready yet
