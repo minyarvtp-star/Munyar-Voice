@@ -56,4 +56,11 @@ class RoomServiceTest {
         assertThrows(SecurityException.class,
                 () -> service.resume(created.room().id(), "unknown-member"));
     }
+
+    @Test void heartbeatRejectsUnknownMember() {
+        var created = service.create("جلسة", "", "chat", false, "", "المالك");
+        assertThrows(SecurityException.class,
+                () -> service.heartbeat(created.room().id(), "not-a-member"));
+        assertEquals(1, service.heartbeat(created.room().id(), created.memberId()).participants());
+    }
 }
