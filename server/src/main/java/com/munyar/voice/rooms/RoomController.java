@@ -20,6 +20,7 @@ public class RoomController {
     public record JoinRoom(@Size(max=8) String pin,
             @NotBlank @Size(max=24) String displayName) {}
     public record LeaveRoom(@NotBlank String memberId) {}
+    public record ResumeRoom(@NotBlank String memberId) {}
     private final RoomService service;
     public RoomController(RoomService service) { this.service=service; }
 
@@ -42,6 +43,12 @@ public class RoomController {
         catch(NoSuchElementException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage()); }
         catch(SecurityException e) { throw new ResponseStatusException(HttpStatus.FORBIDDEN,e.getMessage()); }
         catch(IllegalStateException e) { throw new ResponseStatusException(HttpStatus.CONFLICT,e.getMessage()); }
+    }
+    @PostMapping("/rooms/{id}/resume")
+    public RoomService.JoinResult resume(@PathVariable String id,@Valid @RequestBody ResumeRoom r) {
+        try { return service.resume(id,r.memberId()); }
+        catch(NoSuchElementException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage()); }
+        catch(SecurityException e) { throw new ResponseStatusException(HttpStatus.FORBIDDEN,e.getMessage()); }
     }
     @PostMapping("/rooms/{id}/leave") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void leave(@PathVariable String id,@Valid @RequestBody LeaveRoom r) {
