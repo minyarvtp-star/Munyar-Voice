@@ -1,12 +1,6 @@
-const CACHE="munyar-voice-static-v3";
-const FILES=["/","/style.css","/app.js","/manifest.webmanifest","/icon.svg","/privacy.html","/terms.html"];
-self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
-self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-self.addEventListener("fetch",event=>{
- const request=event.request;const url=new URL(request.url);
- if(request.method!=="GET"||url.origin!==self.location.origin||url.pathname.startsWith("/api/"))return;
- event.respondWith(fetch(request).then(response=>{
-  if(response.ok){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,copy)));}
-  return response;
- }).catch(()=>caches.match(request).then(cached=>cached||Response.error())));
-});
+const BASE="/Munyar-Voice/";
+const CACHE="munyar-voice-static-v4";
+const FILES=[BASE,BASE+"style.css",BASE+"app.js",BASE+"firebase-config.js",BASE+"manifest.webmanifest",BASE+"icon.svg",BASE+"privacy.html",BASE+"terms.html"];
+self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
+self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener("fetch",e=>{const r=e.request,u=new URL(r.url);if(r.method!=="GET"||u.origin!==self.location.origin||u.pathname.includes("/.well-known/"))return;e.respondWith(fetch(r).then(res=>{if(res.ok&&u.pathname.startsWith(BASE)){const copy=res.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(r,copy)))}return res}).catch(()=>caches.match(r).then(c=>c||Response.error())))});
