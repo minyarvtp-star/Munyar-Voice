@@ -1,15 +1,43 @@
-# Self-hosted application edge and Java API. Deploy Jitsi separately using its official compose stack.
+# Java API + PostgreSQL + Nginx edge. Deploy Jitsi separately using its official compose stack.
 services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: munyar_voice
+      POSTGRES_USER: munyar
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+    volumes:
+      - munyar-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U munyar -d munyar_voice"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [munyar-internal]
   api:
     build: ./server
     restart: unless-stopped
     environment:
       SERVER_PORT: 8080
-      JITSI_DOMAIN: ${JITSI_DOMAIN}
-      JITSI_APP_ID: ${JITSI_APP_ID}
-      JITSI_APP_SECRET: ${JITSI_APP_SECRET}
+      DATABASE_URL: jdbc:postgresql://db:5432/munyar_voice
+      DATABASE_USER: munyar
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      JITSI_DOMAIN: ${JITSI_DOMAIN:?Set JITSI_DOMAIN in .env}
+      JITSI_APP_ID: ${JITSI_APP_ID:?Set JITSI_APP_ID in .env}
+      JITSI_APP_SECRET: ${JITSI_APP_SECRET:?Set JITSI_APP_SECRET in .env}
       ROOM_TTL_MINUTES: ${ROOM_TTL_MINUTES:-180}
+    depends_on:
+      db:
+        condition: service_healthy
     expose: ["8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:8080/actuator/health/readiness || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
     networks: [munyar-internal]
   web:
     image: nginx:1.27-alpine
@@ -23,6 +51,8 @@ services:
       - ./public:/usr/share/nginx/html:ro
       - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     networks: [munyar-internal]
+volumes:
+  munyar-postgres:
 networks:
   munyar-internal:
     driver: bridge
