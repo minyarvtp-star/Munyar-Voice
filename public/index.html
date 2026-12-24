@@ -22,10 +22,7 @@
 <div class="room-bar"><button class="subtle" id="backLobby">← الغرف</button><div><span class="live-dot"></span><span id="roomLiveLabel">غرفة مباشرة</span></div><button class="subtle" id="copyInvite">نسخ رابط الدعوة</button></div>
 <div class="room-heading"><div><span class="eyebrow">MUNYAR VOICE ROOM</span><h1 id="activeRoomName">اسم الغرفة</h1><p id="activeRoomTopic"></p></div><span class="room-category" id="activeRoomType">دردشة</span></div>
 <div id="voiceNotice" class="notice hidden"></div>
-<div class="room-layout">
-<div class="stage-panel"><div class="panel-title"><h3>المتواجدون</h3><span id="participantCount">0 مشارك</span></div><div id="participants" class="participants"></div><div class="controls"><button id="micToggle" class="control mic" disabled><span>🎙</span><b>الميكروفون</b></button><button id="handToggle" class="control"><span>✋</span><b>رفع اليد</b></button><button id="reportRoom" class="control"><span>⚑</span><b>إبلاغ</b></button><button id="viewReports" class="control hidden"><span>▤</span><b>البلاغات</b></button><button id="leaveRoom" class="control leave"><span>↗</span><b>مغادرة</b></button></div><p class="hint" id="connectionStatus">بانتظار تهيئة الاتصال الصوتي…</p></div>
-<aside class="chat-panel"><div class="panel-title"><h3>المحادثة</h3><span>رسائل مؤقتة</span></div><div id="chatMessages" class="chat-messages"></div><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="500" placeholder="اكتب رسالة…" autocomplete="off"><button class="primary" aria-label="إرسال">➤</button></form></aside>
-</div>
+<div class="voice-engine"><div id="meetContainer" aria-label="الغرفة الصوتية"></div></div><p class="hint" id="connectionStatus">بانتظار تهيئة الاتصال الصوتي…</p><div class="room-actions"><button id="micToggle" class="control"><span>🎙</span><b>الميكروفون</b></button><button id="handToggle" class="control"><span>✋</span><b>رفع اليد</b></button><button id="reportRoom" class="control"><span>⚑</span><b>إبلاغ</b></button><button id="viewReports" class="control hidden"><span>▤</span><b>البلاغات</b></button><button id="leaveRoom" class="control leave"><span>↗</span><b>مغادرة</b></button></div>
 </section>
 </main>
 <footer class="legal-links"><a href="/privacy.html">سياسة الخصوصية</a><a href="/terms.html">شروط الاستخدام</a></footer>
