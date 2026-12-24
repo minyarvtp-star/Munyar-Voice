@@ -31,7 +31,9 @@ public class RoomService {
         final Instant createdAt = Instant.now();
         final Map<String, Member> members = new ConcurrentHashMap<>();
         volatile Instant lastActive = Instant.now();
-        RoomState(String id, String name, String topic, String type, boolean isPrivate, String pinHash, String ownerId) {
+
+        RoomState(String id, String name, String topic, String type, boolean isPrivate,
+                  String pinHash, String ownerId) {
             this.id=id; this.name=name; this.topic=topic; this.type=type;
             this.isPrivate=isPrivate; this.pinHash=pinHash; this.ownerId=ownerId;
         }
@@ -40,42 +42,58 @@ public class RoomService {
     public RoomService(JitsiTokenService tokens,
                        @Value("${app.jitsi.domain}") String jitsiDomain,
                        @Value("${app.room-ttl-minutes:180}") long ttlMinutes) {
-        this.tokens=tokens; this.jitsiDomain=jitsiDomain; this.ttlMinutes=ttlMinutes;
+        if (ttlMinutes < 1) throw new IllegalArgumentException("ROOM_TTL_MINUTES must be positive");
+        this.tokens=tokens;
+        this.jitsiDomain=jitsiDomain;
+        this.ttlMinutes=ttlMinutes;
     }
 
     public List<RoomView> list() {
-        return rooms.values().stream().filter(r -> !r.isPrivate && !r.members.isEmpty())
-                .sorted(Comparator.comparingInt((RoomState r) -> r.members.size()).reversed())
-                .map(this::view).toList();
+        return rooms.values().stream().map(room -> {
+            synchronized (room) {
+                return rooms.get(room.id) == room && !room.isPrivate && !room.members.isEmpty()
+                        ? view(room) : null;
+            }
+        }).filter(Objects::nonNull)
+          .sorted(Comparator.comparingInt(RoomView::participants).reversed()).toList();
     }
 
-    public JoinResult create(String name, String topic, String type, boolean isPrivate, String pin, String displayName) {
+    public JoinResult create(String name, String topic, String type, boolean isPrivate,
+                             String pin, String displayName) {
         String id=randomHex(16), ownerId=UUID.randomUUID().toString();
-        String pinHash=isPrivate ? PIN_ENCODER.encode(pin) : null;
+        String pinHash=isPrivate ? PIN_ENCODER.encode(Objects.requireNonNull(pin)) : null;
         RoomState state=new RoomState(id,name,topic,type,isPrivate,pinHash,ownerId);
-        rooms.put(id,state);
         state.members.put(ownerId,new Member(ownerId,displayName,true,Instant.now()));
+        rooms.put(id,state);
         return joinResult(state,ownerId,displayName,true);
     }
 
     public JoinResult join(String id, String pin, String displayName) {
         RoomState state=Optional.ofNullable(rooms.get(id))
                 .orElseThrow(() -> new NoSuchElementException("الغرفة غير موجودة أو انتهت."));
-        if(state.isPrivate && (pin==null || !PIN_ENCODER.matches(pin,state.pinHash)))
-            throw new SecurityException("رمز الغرفة غير صحيح.");
-        String memberId=UUID.randomUUID().toString();
-        state.members.put(memberId,new Member(memberId,displayName,false,Instant.now()));
-        state.lastActive=Instant.now();
-        return joinResult(state,memberId,displayName,false);
+        synchronized (state) {
+            // Prevent a join racing with the last member leaving and deleting this room.
+            if (rooms.get(id) != state)
+                throw new NoSuchElementException("الغرفة غير موجودة أو انتهت.");
+            if (state.isPrivate && (pin==null || !PIN_ENCODER.matches(pin,state.pinHash)))
+                throw new SecurityException("رمز الغرفة غير صحيح.");
+            String memberId=UUID.randomUUID().toString();
+            state.members.put(memberId,new Member(memberId,displayName,false,Instant.now()));
+            state.lastActive=Instant.now();
+            return joinResult(state,memberId,displayName,false);
+        }
     }
 
     public void leave(String id,String memberId) {
         RoomState state=rooms.get(id);
         if(state==null)return;
-        if(memberId==null || state.members.remove(memberId)==null)
-            throw new SecurityException("عضوية الغرفة غير صالحة.");
-        state.lastActive=Instant.now();
-        if(state.members.isEmpty())rooms.remove(id,state);
+        synchronized (state) {
+            if (rooms.get(id) != state) return;
+            if(memberId==null || state.members.remove(memberId)==null)
+                throw new SecurityException("عضوية الغرفة غير صالحة.");
+            state.lastActive=Instant.now();
+            if(state.members.isEmpty()) rooms.remove(id,state);
+        }
     }
 
     private JoinResult joinResult(RoomState room,String memberId,String name,boolean moderator) {
@@ -83,15 +101,25 @@ public class RoomService {
         return new JoinResult(view(room),name,jitsiDomain,
                 tokens.issue(room.id,memberId,name,moderator),memberId,moderator);
     }
+
     private RoomView view(RoomState r) {
         return new RoomView(r.id,r.name,r.topic,r.type,r.isPrivate,r.members.size(),r.createdAt);
     }
+
     private static String randomHex(int bytes) {
-        byte[] b=new byte[bytes]; RANDOM.nextBytes(b); return HexFormat.of().formatHex(b);
+        byte[] b=new byte[bytes];
+        RANDOM.nextBytes(b);
+        return HexFormat.of().formatHex(b);
     }
+
     @Scheduled(fixedDelay=60000)
     void expireIdleRooms() {
         Instant cutoff=Instant.now().minusSeconds(ttlMinutes*60);
-        rooms.entrySet().removeIf(e -> e.getValue().lastActive.isBefore(cutoff));
+        rooms.forEach((id,room) -> {
+            synchronized (room) {
+                if (rooms.get(id)==room && room.lastActive.isBefore(cutoff))
+                    rooms.remove(id,room);
+            }
+        });
     }
 }
