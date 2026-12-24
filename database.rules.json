@@ -1,0 +1,48 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      ".read": "auth != null",
+      "$roomId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('members').child(auth.uid).exists()))",
+        ".validate": "newData.hasChildren(['name','ownerUid','createdAt','members'])",
+        "name": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 48" },
+        "topic": { ".validate": "newData.isString() && newData.val().length <= 90" },
+        "type": { ".validate": "newData.val() === 'chat' || newData.val() === 'music' || newData.val() === 'games'" },
+        "isPrivate": { ".validate": "newData.isBoolean()" },
+        "pinHash": { ".validate": "newData.isString() && newData.val().length <= 128" },
+        "ownerUid": { ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "ended": { ".validate": "newData.isBoolean()" },
+        "members": {
+          "$uid": {
+            ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($roomId).child('ownerUid').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['name','role','joinedAt'])",
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
+            "role": { ".validate": "newData.val() === 'owner' || newData.val() === 'moderator' || newData.val() === 'speaker' || newData.val() === 'listener'" },
+            "joinedAt": { ".validate": "newData.isNumber()" },
+            "muted": { ".validate": "newData.isBoolean()" },
+            "raisedHand": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "messages": {
+          "$messageId": {
+            ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !data.exists()",
+            ".validate": "newData.hasChildren(['uid','name','text','at']) && newData.child('uid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500 && newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('at').isNumber()"
+          }
+        },
+        "signals": {
+          "$targetUid": {
+            "$signalId": {
+              ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && ($targetUid === auth.uid || root.child('rooms').child($roomId).child('members').child($targetUid).exists())",
+              ".validate": "newData.hasChildren(['from','kind','payload','at']) && newData.child('from').val() === auth.uid && newData.child('kind').isString() && newData.child('payload').exists() && newData.child('at').isNumber()"
+            }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
