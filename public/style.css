@@ -184,3 +184,11 @@ a{color:inherit}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+
+/* Self-hosted Jitsi media surface */
+.voice-engine{width:100%;min-height:clamp(430px,68dvh,760px);overflow:hidden;border:1px solid var(--line);border-radius:20px;background:#080d14;box-shadow:var(--shadow)}
+#meetContainer{width:100%;height:clamp(430px,68dvh,760px);min-height:430px}
+#meetContainer iframe{width:100%!important;height:100%!important;border:0!important}
+.room-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;padding:14px 0}
+@media(max-width:600px){.voice-engine{min-height:68dvh;border-radius:15px}#meetContainer{height:68dvh;min-height:430px}.room-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.room-actions .control{min-width:0;width:100%}}
