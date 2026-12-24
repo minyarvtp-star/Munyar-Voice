@@ -49,10 +49,27 @@ window.addEventListener("online",()=>{toast("عاد اتصال الإنترنت"
 window.addEventListener("offline",()=>toast("الاتصال بالإنترنت منقطع. نحاول استعادته عند عودته."));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadRooms()});
 setInterval(()=>{if(!document.hidden&&!active)loadRooms()},20000);
+setInterval(async()=>{
+ if(document.hidden||!active||!membership?.memberId)return;
+ try{
+  await api("/api/rooms/"+encodeURIComponent(active.id)+"/heartbeat",{memberId:membership.memberId});
+ }catch(error){
+  console.warn("room heartbeat failed",error);
+  $("connectionStatus").textContent="تعذّر تأكيد الجلسة مؤقتاً؛ تحقق من اتصال الإنترنت.";
+ }
+},45000);
 (async()=>{
  paintName();
  await loadRooms();
- if(await restoreRoomSession())return;
  const invite=new URL(location.href).searchParams.get("room");
+ const savedRoom=sessionStorage.getItem("mv-room");
+ const savedMember=sessionStorage.getItem("mv-member");
+ if(savedRoom&&savedMember&&(!invite||invite===savedRoom)){
+  if(await restoreRoomSession())return;
+ }else if(savedRoom&&savedMember&&invite&&invite!==savedRoom){
+  try{await api("/api/rooms/"+encodeURIComponent(savedRoom)+"/leave",{memberId:savedMember})}catch{}
+  sessionStorage.removeItem("mv-room");
+  sessionStorage.removeItem("mv-member");
+ }
  if(invite)await joinRoom(invite);
 })();
