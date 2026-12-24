@@ -87,6 +87,19 @@ public class RoomService {
         }
     }
 
+    public JoinResult resume(String id, String memberId) {
+        RoomState state=Optional.ofNullable(rooms.get(id))
+                .orElseThrow(() -> new NoSuchElementException("انتهت الغرفة. ارجع إلى قائمة الغرف."));
+        synchronized (state) {
+            if (rooms.get(id) != state)
+                throw new NoSuchElementException("انتهت الغرفة. ارجع إلى قائمة الغرف.");
+            Member member=state.members.get(memberId);
+            if (member==null)
+                throw new SecurityException("انتهت صلاحية عضويتك. انضم إلى الغرفة من جديد.");
+            return joinResult(state,member.id(),member.name(),member.moderator());
+        }
+    }
+
     public void leave(String id,String memberId) {
         RoomState state=rooms.get(id);
         if(state==null)return;
