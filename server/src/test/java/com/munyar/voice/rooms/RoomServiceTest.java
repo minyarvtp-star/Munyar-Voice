@@ -42,4 +42,18 @@ class RoomServiceTest {
         assertThrows(IllegalStateException.class,
                 () -> service.join(created.room().id(), null, "ضيف إضافي"));
     }
+
+    @Test void resumesExistingMemberWithoutCreatingDuplicateMembership() {
+        var created = service.create("جلسة مستمرة", "", "chat", false, "", "المالك");
+        var resumed = service.resume(created.room().id(), created.memberId());
+        assertEquals(created.memberId(), resumed.memberId());
+        assertTrue(resumed.moderator());
+        assertEquals(1, resumed.room().participants());
+    }
+
+    @Test void rejectsResumeForUnknownMembership() {
+        var created = service.create("جلسة", "", "chat", false, "", "المالك");
+        assertThrows(SecurityException.class,
+                () -> service.resume(created.room().id(), "unknown-member"));
+    }
 }
