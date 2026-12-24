@@ -18,7 +18,7 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"){const opene
 
 $("privateCheck").onchange=()=>{const enabled=$("privateCheck").checked;$("pinWrap").classList.toggle("hidden",!enabled);$("pinWrap").querySelector("input").required=enabled};
 async function loadJitsiApi(domain){if(window.JitsiMeetExternalAPI)return;const src="https://"+domain+"/external_api.js";await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=src;script.async=true;script.onload=resolve;script.onerror=()=>reject(new Error("تعذّر تحميل محرك الصوت من خادم Jitsi"));document.head.appendChild(script)})}
-async function enterRoom(result){membership=result;active=result.room;sessionStorage.setItem("mv-room",active.id);sessionStorage.setItem("mv-member",result.memberId);$("lobby").classList.add("hidden");$("roomScreen").classList.remove("hidden");$("activeRoomName").textContent=active.name;$("activeRoomTopic").textContent=active.topic||"أهلاً بك في الغرفة";$("activeRoomType").textContent=active.type==="music"?"موسيقى":active.type==="games"?"ألعاب":"دردشة";$("voiceNotice").classList.remove("hidden");$("voiceNotice").textContent="جارٍ الاتصال بمحرك الصوت المستضاف ذاتياً…";try{await loadJitsiApi(result.jitsiDomain);const container=$("meetContainer");container.innerHTML="";meetApi=new window.JitsiMeetExternalAPI(result.jitsiDomain,{roomName:active.id,parentNode:container,width:"100%",height:"100%",jwt:result.jitsiToken,userInfo:{displayName:result.displayName},configOverwrite:{prejoinPageEnabled:false,disableDeepLinking:true,startWithAudioMuted:false,startWithVideoMuted:true,enableWelcomePage:false},interfaceConfigOverwrite:{MOBILE_APP_PROMO:false,SHOW_JITSI_WATERMARK:false,SHOW_BRAND_WATERMARK:false,DEFAULT_REMOTE_DISPLAY_NAME:"ضيف",TOOLBAR_BUTTONS:["microphone","chat","raisehand","tileview","hangup"]}});meetApi.addListener("videoConferenceJoined",()=>{$("voiceNotice").classList.add("hidden");$("connectionStatus").textContent="أنت متصل بالغرفة الصوتية.";});
+async function enterRoom(result){membership=result;active=result.room;sessionStorage.setItem("mv-room",active.id);sessionStorage.setItem("mv-member",result.memberId);$("lobby").classList.add("hidden");$("roomScreen").classList.remove("hidden");$("manageRoom").classList.toggle("hidden",!result.moderator);$("activeRoomName").textContent=active.name;$("activeRoomTopic").textContent=active.topic||"أهلاً بك في الغرفة";$("activeRoomType").textContent=active.type==="music"?"موسيقى":active.type==="games"?"ألعاب":"دردشة";$("voiceNotice").classList.remove("hidden");$("voiceNotice").textContent="جارٍ الاتصال بمحرك الصوت المستضاف ذاتياً…";try{await loadJitsiApi(result.jitsiDomain);const container=$("meetContainer");container.innerHTML="";meetApi=new window.JitsiMeetExternalAPI(result.jitsiDomain,{roomName:active.id,parentNode:container,width:"100%",height:"100%",jwt:result.jitsiToken,userInfo:{displayName:result.displayName},configOverwrite:{prejoinPageEnabled:false,disableDeepLinking:true,startWithAudioMuted:false,startWithVideoMuted:true,enableWelcomePage:false},interfaceConfigOverwrite:{MOBILE_APP_PROMO:false,SHOW_JITSI_WATERMARK:false,SHOW_BRAND_WATERMARK:false,DEFAULT_REMOTE_DISPLAY_NAME:"ضيف",TOOLBAR_BUTTONS:["microphone","chat","raisehand","tileview","hangup"]}});meetApi.addListener("videoConferenceJoined",()=>{$("voiceNotice").classList.add("hidden");$("connectionStatus").textContent="أنت متصل بالغرفة الصوتية.";});
 meetApi.addListener("audioMuteStatusChanged",event=>{const muted=!!event.muted;$("micToggle").classList.toggle("active",!muted);$("micToggle").querySelector("b").textContent=muted?"تشغيل الميكروفون":"كتم الميكروفون";$("micToggle").querySelector("span").textContent=muted?"🔇":"🎙";});
 meetApi.addListener("raiseHandStatusChanged",event=>{const raised=!!event.handRaised;$("handToggle").classList.toggle("active",raised);$("handToggle").querySelector("b").textContent=raised?"إلغاء رفع اليد":"رفع اليد";});
 meetApi.addListener("connectionEstablished",()=>{$("connectionStatus").textContent="الاتصال الصوتي مستقر.";});
@@ -36,7 +36,42 @@ $("discoverNav").onclick=()=>{document.getElementById("lobby").scrollIntoView({b
 $("homeNav").onclick=event=>{if(active){event.preventDefault();leaveRoom(true)}};
 $("micToggle").onclick=()=>meetApi?.executeCommand("toggleAudio");
 $("handToggle").onclick=()=>meetApi?.executeCommand("toggleRaiseHand");
-$("reportRoom").onclick=()=>toast("نظام البلاغات قيد التجهيز؛ لا نعرض إرسالاً وهمياً للبلاغات حالياً.");
+
+async function openRoomManagement(){
+ if(!active||!membership?.moderator){toast("إدارة الغرفة متاحة للمالك فقط.");return}
+ dialog("manageDialog",true);
+ await loadRoomMembers();
+}
+async function loadRoomMembers(){
+ if(!active||!membership?.moderator)return;
+ try{
+  const members=await api("/api/rooms/"+encodeURIComponent(active.id)+"/members",{memberId:membership.memberId});
+  $("manageMembers").innerHTML=members.map(member=>{
+   const self=member.id===membership.memberId;
+   return '<div class="member-row"><div class="member-info"><b>'+esc(member.displayName)+'</b><small>'+(member.moderator?"مالك الغرفة":"مشارك")+'</small></div>'+(self?'<span class="member-you">أنت</span>':'<div class="member-actions"><button class="member-action transfer" data-transfer="'+esc(member.id)+'">نقل الملكية</button><button class="member-action kick" data-kick="'+esc(member.id)+'">إخراج</button></div>')+'</div>';
+  }).join("")||'<div class="empty">لا يوجد أعضاء.</div>';
+  $("manageMembers").querySelectorAll("[data-kick]").forEach(button=>button.onclick=async()=>{
+   const target=button.dataset.kick;
+   if(!confirm("هل تريد إخراج هذا العضو من الغرفة؟"))return;
+   try{await api("/api/rooms/"+encodeURIComponent(active.id)+"/members/"+encodeURIComponent(target),{ownerMemberId:membership.memberId},"DELETE");toast("تم إخراج العضو.");await loadRoomMembers();await loadRooms()}
+   catch(error){toast(error.message)}
+  });
+  $("manageMembers").querySelectorAll("[data-transfer]").forEach(button=>button.onclick=async()=>{
+   const target=button.dataset.transfer;
+   if(!confirm("نقل ملكية الغرفة لهذا العضو؟ ستفقد صلاحيات المالك."))return;
+   try{
+    await api("/api/rooms/"+encodeURIComponent(active.id)+"/ownership",{ownerMemberId:membership.memberId,newOwnerMemberId:target});
+    const resumed=await api("/api/rooms/"+encodeURIComponent(active.id)+"/resume",{memberId:membership.memberId});
+    try{meetApi?.dispose()}catch{}meetApi=null;
+    dialog("manageDialog",false);
+    await enterRoom(resumed);
+    toast("تم نقل الملكية بنجاح.");
+   }catch(error){toast(error.message)}
+  });
+ }catch(error){toast(error.message);dialog("manageDialog",false)}
+}
+$("manageRoom").onclick=openRoomManagement;
+\n$("reportRoom").onclick=()=>toast("نظام البلاغات قيد التجهيز؛ لا نعرض إرسالاً وهمياً للبلاغات حالياً.");
 $("viewReports").classList.add("hidden");
 window.addEventListener("beforeunload",()=>{try{meetApi?.dispose()}catch{}});
 async function restoreRoomSession(){
