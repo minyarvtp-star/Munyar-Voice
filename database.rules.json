@@ -64,7 +64,7 @@
         "joinRequests": {
           "$uid": {
             ".read": false,
-            ".write": "auth != null && auth.uid === $uid && newData.child('pinHash').val() === root.child('rooms').child($roomId).child('pinHash').val() && root.child('rooms').child($roomId).child('isPrivate').val() === true",
+            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (newData.child('pinHash').val() === root.child('rooms').child($roomId).child('pinHash').val() && root.child('rooms').child($roomId).child('isPrivate').val() === true))",
             ".validate": "newData.hasChildren(['pinHash','at']) && newData.child('pinHash').isString() && newData.child('at').isNumber()"
           }
         },
