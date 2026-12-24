@@ -15,6 +15,8 @@ jobs:
     env:
       CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_SFU_APP_ID: ${{ vars.REALTIME_SFU_APP_ID }}
+      CF_TURN_KEY_ID: ${{ vars.TURN_KEY_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,14 +29,13 @@ jobs:
       - name: Run quality checks
         run: npm run check
       - name: Deploy Worker and static assets
-        if: ${{ env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != '' }}
+        if: ${{ env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != '' && env.CF_SFU_APP_ID != '' && env.CF_TURN_KEY_ID != '' }}
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --var "REALTIME_SFU_APP_ID:${{ vars.REALTIME_SFU_APP_ID }}" --var "TURN_KEY_ID:${{ vars.TURN_KEY_ID }}"
       - name: Explain skipped deployment
-        if: ${{ env.CF_API_TOKEN == '' || env.CF_ACCOUNT_ID == '' }}
+        if: ${{ env.CF_API_TOKEN == '' || env.CF_ACCOUNT_ID == '' || env.CF_SFU_APP_ID == '' || env.CF_TURN_KEY_ID == '' }}
         run: |
-          echo "::warning::Cloudflare deployment was skipped because CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is missing."
-          echo "Add both values under Settings > Secrets and variables > Actions, then rerun this workflow."
+          echo "::warning::Cloudflare deploy skipped: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets, and run the one-time Cloudflare setup workflow first."
