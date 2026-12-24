@@ -54,7 +54,7 @@ class RoomServiceTest {
         var created = service.create("غرفة ممتلئة", "", "chat", false, "", "المالك");
         for (int i = 1; i < RoomService.MAX_PARTICIPANTS; i++)
             service.join(created.room().id(), null, "ضيف" + i);
-        assertEquals(RoomService.MAX_PARTICIPANTS, created.room().participants() + 29);
+        assertEquals(RoomService.MAX_PARTICIPANTS, service.list().get(0).participants());
         assertThrows(IllegalStateException.class,
                 () -> service.join(created.room().id(), null, "ضيف إضافي"));
     }
