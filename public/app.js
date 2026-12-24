@@ -82,3 +82,12 @@ setInterval(async()=>{
  }
  if(invite)await joinRoom(invite);
 })();
+
+
+// Installable PWA: cache only the application shell; API and live media stay network-only.
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+ window.addEventListener("load", () => {
+  navigator.serviceWorker.register("/sw.js", { scope: "/" })
+   .catch(error => console.warn("PWA service worker registration failed", error));
+ });
+}
