@@ -2,9 +2,31 @@
   "rules": {
     ".read": false,
     ".write": false,
-    "rooms": {
+    "publicRooms": {
       ".read": "auth != null",
       "$roomId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['name','ownerUid','createdAt','ended'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 48"
+        },
+        "ownerUid": {
+          ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "ended": {
+          ".validate": "newData.isBoolean()"
+        },
+        "$other": {
+          ".validate": true
+        }
+      }
+    },
+    "rooms": {
+      "$roomId": {
+        ".read": "auth != null && (data.child('ownerUid').val() === auth.uid || data.child('members').child(auth.uid).exists() || data.child('joinRequests').child(auth.uid).exists() || root.child('publicRooms').child($roomId).exists())",
         ".write": "auth != null && !data.exists() && newData.child('ownerUid').val() === auth.uid",
         ".validate": "newData.hasChildren(['name','ownerUid','createdAt','members','ended'])",
         "name": {
@@ -39,9 +61,16 @@
           ".write": "auth != null && root.child('rooms').child($roomId).child('ownerUid').val() === auth.uid",
           ".validate": "newData.isBoolean()"
         },
+        "joinRequests": {
+          "$uid": {
+            ".read": false,
+            ".write": "auth != null && auth.uid === $uid && newData.child('pinHash').val() === root.child('rooms').child($roomId).child('pinHash').val() && root.child('rooms').child($roomId).child('isPrivate').val() === true",
+            ".validate": "newData.hasChildren(['pinHash','at']) && newData.child('pinHash').isString() && newData.child('at').isNumber()"
+          }
+        },
         "members": {
           "$uid": {
-            ".write": "auth != null && ((auth.uid === $uid && (!data.exists() || !newData.exists())) || root.child('rooms').child($roomId).child('ownerUid').val() === auth.uid)",
+            ".write": "auth != null && ((auth.uid === $uid && (!data.exists() || !newData.exists()) && (root.child('publicRooms').child($roomId).exists() || root.child('rooms').child($roomId).child('joinRequests').child(auth.uid).exists())) || root.child('rooms').child($roomId).child('ownerUid').val() === auth.uid)",
             ".validate": "newData.hasChildren(['name','role','joinedAt'])",
             "name": {
               ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($roomId).child('ownerUid').val() === auth.uid)",
@@ -70,6 +99,7 @@
         },
         "messages": {
           "$messageId": {
+            ".read": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
             ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !data.exists()",
             ".validate": "newData.hasChildren(['uid','name','text','at']) && newData.child('uid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500 && newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('at').isNumber()"
           }
@@ -85,6 +115,7 @@
         },
         "reports": {
           "$reportId": {
+            ".read": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && root.child('rooms').child($roomId).child('members').child(auth.uid).child('role').val() in ['owner','moderator']",
             ".write": "auth != null && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && !data.exists()",
             ".validate": "newData.hasChildren(['uid','name','reason','at']) && newData.child('uid').val() === auth.uid && newData.child('reason').isString() && newData.child('reason').val().length <= 300 && newData.child('at').isNumber()"
           }
