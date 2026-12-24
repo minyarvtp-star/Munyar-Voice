@@ -21,6 +21,10 @@ public class RoomController {
             @NotBlank @Size(max=24) String displayName) {}
     public record LeaveRoom(@NotBlank String memberId) {}
     public record ResumeRoom(@NotBlank String memberId) {}
+    public record OwnershipChange(@NotBlank String ownerMemberId,
+            @NotBlank String newOwnerMemberId) {}
+    public record MemberAction(@NotBlank String ownerMemberId) {}
+
     private final RoomService service;
     public RoomController(RoomService service) { this.service=service; }
 
@@ -37,6 +41,7 @@ public class RoomController {
         return service.create(r.name().trim(),r.topic()==null?"":r.topic().trim(),
                 r.type()==null?"chat":r.type(),r.isPrivate(),r.pin(),r.displayName().trim());
     }
+
     @PostMapping("/rooms/{id}/join")
     public RoomService.JoinResult join(@PathVariable String id,@Valid @RequestBody JoinRoom r) {
         try { return service.join(id,r.pin(),r.displayName().trim()); }
@@ -59,6 +64,24 @@ public class RoomController {
     @PostMapping("/rooms/{id}/leave") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void leave(@PathVariable String id,@Valid @RequestBody LeaveRoom r) {
         try { service.leave(id,r.memberId()); }
+        catch(NoSuchElementException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage()); }
         catch(SecurityException e) { throw new ResponseStatusException(HttpStatus.FORBIDDEN,e.getMessage()); }
+    }
+
+    @PostMapping("/rooms/{id}/ownership")
+    public RoomService.JoinResult transferOwnership(@PathVariable String id,
+            @Valid @RequestBody OwnershipChange request) {
+        try { return service.transferOwnership(id,request.ownerMemberId(),request.newOwnerMemberId()); }
+        catch(NoSuchElementException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage()); }
+        catch(SecurityException e) { throw new ResponseStatusException(HttpStatus.FORBIDDEN,e.getMessage()); }
+    }
+
+    @DeleteMapping("/rooms/{id}/members/{memberId}") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void kick(@PathVariable String id,@PathVariable String memberId,
+                     @Valid @RequestBody MemberAction request) {
+        try { service.kick(id,request.ownerMemberId(),memberId); }
+        catch(NoSuchElementException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage()); }
+        catch(SecurityException e) { throw new ResponseStatusException(HttpStatus.FORBIDDEN,e.getMessage()); }
+        catch(IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,e.getMessage()); }
     }
 }
