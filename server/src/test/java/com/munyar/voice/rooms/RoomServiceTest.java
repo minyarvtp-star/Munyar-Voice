@@ -30,4 +30,16 @@ class RoomServiceTest {
         service.leave(created.room().id(), created.memberId());
         assertTrue(service.list().isEmpty());
     }
+
+    @Test void rejectsMembersBeyondTheServerSideRoomLimit() {
+        var created = service.create("غرفة ممتلئة", "", "chat", false, "", "المالك");
+        for (int i = 1; i < RoomService.MAX_PARTICIPANTS; i++) {
+            service.join(created.room().id(), null, "ضيف" + i);
+        }
+        assertEquals(RoomService.MAX_PARTICIPANTS,
+                service.list().stream().filter(room -> room.id().equals(created.room().id()))
+                        .findFirst().orElseThrow().participants());
+        assertThrows(IllegalStateException.class,
+                () -> service.join(created.room().id(), null, "ضيف إضافي"));
+    }
 }
