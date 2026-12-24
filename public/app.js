@@ -30,4 +30,29 @@ $("handToggle").onclick=()=>meetApi?.executeCommand("toggleRaiseHand");
 $("reportRoom").onclick=()=>toast("ميزة البلاغات ستضاف في مرحلة إدارة المجتمع.");
 $("viewReports").classList.add("hidden");
 window.addEventListener("beforeunload",()=>{try{meetApi?.dispose()}catch{}});
-(async()=>{paintName();await loadRooms();const invite=new URL(location.href).searchParams.get("room");if(invite){await joinRoom(invite)}})();
+async function restoreRoomSession(){
+ const roomId=sessionStorage.getItem("mv-room"),memberId=sessionStorage.getItem("mv-member");
+ if(!roomId||!memberId)return false;
+ try{
+  const result=await api("/api/rooms/"+encodeURIComponent(roomId)+"/resume",{memberId});
+  await enterRoom(result);
+  toast("تمت استعادة جلستك الصوتية");
+  return true;
+ }catch(error){
+  sessionStorage.removeItem("mv-room");
+  sessionStorage.removeItem("mv-member");
+  toast(error.message||"انتهت الجلسة السابقة");
+  return false;
+ }
+}
+window.addEventListener("online",()=>{toast("عاد اتصال الإنترنت");loadRooms()});
+window.addEventListener("offline",()=>toast("الاتصال بالإنترنت منقطع. نحاول استعادته عند عودته."));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadRooms()});
+setInterval(()=>{if(!document.hidden&&!active)loadRooms()},20000);
+(async()=>{
+ paintName();
+ await loadRooms();
+ if(await restoreRoomSession())return;
+ const invite=new URL(location.href).searchParams.get("room");
+ if(invite)await joinRoom(invite);
+})();
