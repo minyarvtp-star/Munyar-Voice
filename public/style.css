@@ -192,3 +192,80 @@ a{color:inherit}
 #meetContainer iframe{width:100%!important;height:100%!important;border:0!important}
 .room-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;padding:14px 0}
 @media(max-width:600px){.voice-engine{min-height:68dvh;border-radius:15px}#meetContainer{height:68dvh;min-height:430px}.room-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.room-actions .control{min-width:0;width:100%}}
+
+
+/* Munyar Voice polish — responsive surfaces, motion and accessibility */
+:root{
+ --accent:#79e0cf;
+ --accent-strong:#46c7b2;
+ --gold:#e3c58d;
+ --radius:22px;
+}
+::selection{background:rgba(121,224,207,.24);color:#fff}
+.top{box-shadow:0 8px 30px rgba(0,0,0,.12)}
+.brand-icon{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 24px rgba(48,190,169,.08)}
+.hero{isolation:isolate}
+.hero:after{
+ content:"";position:absolute;z-index:-1;inset:8% -8% 0 auto;width:min(48vw,520px);
+ background:radial-gradient(ellipse,rgba(70,199,178,.10),transparent 68%);
+ pointer-events:none
+}
+.metrics div,.room-card,.stage-panel,.chat-panel,.dialog{
+ box-shadow:0 12px 36px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.025)
+}
+.room-card{border-radius:20px}
+.room-card:before{
+ content:"";position:absolute;inset:0 0 auto;height:2px;
+ background:linear-gradient(90deg,transparent,rgba(121,224,207,.35),transparent);
+ opacity:0;transition:opacity .2s
+}
+.room-card:hover:before{opacity:1}
+.join,.filter,.subtle,.control,.profile,.bottom-nav button,.bottom-nav a{
+ transition:transform .16s ease,border-color .16s ease,background .16s ease,color .16s ease
+}
+.join:active,.filter:active,.subtle:active,.control:active{transform:scale(.97)}
+.dialog{border-color:rgba(121,224,207,.18)}
+.dialog label{line-height:1.8}
+.dialog input:not([type=checkbox]),.dialog select{min-height:49px}
+.room-search{min-height:44px}
+.api-state{font-variant-numeric:tabular-nums}
+.bottom-nav{padding-top:11px}
+.bottom-nav span{display:grid;place-items:center;min-width:25px;min-height:23px}
+.bottom-nav svg{width:19px;height:19px;stroke-width:1.8}
+.legal-links{padding-bottom:8px}
+#meetContainer{height:clamp(360px,calc(100dvh - 250px),680px);min-height:360px}
+.voice-engine{min-height:clamp(360px,calc(100dvh - 250px),680px)}
+#meetContainer iframe{display:block}
+.room-actions .control{min-height:66px}
+.room-actions .control:focus-visible{outline-offset:2px}
+@media(max-width:600px){
+ .hero:after{inset:0 -20% auto auto;width:90vw;height:270px}
+ .wrap{padding-top:13px}
+ .section-head{gap:11px}
+ .filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .filter{min-width:0;padding:8px 5px}
+ .room-card{border-radius:17px}
+ .bottom-nav{justify-content:space-evenly}
+ .bottom-nav button,.bottom-nav a{min-width:60px}
+ #meetContainer{height:calc(100dvh - 245px);min-height:340px}
+ .voice-engine{min-height:calc(100dvh - 245px)}
+ .room-actions{position:sticky;bottom:0;padding:10px 0 calc(10px + var(--safe-bottom));background:linear-gradient(180deg,transparent,rgba(8,13,20,.96) 22%)}
+}
+@media(max-width:390px){
+ .top{padding-inline:10px}
+ .brand b{font-size:12px}
+ .profile{max-width:118px}
+ .room-bar{gap:5px}
+ .room-bar .subtle{font-size:9px;padding-inline:7px}
+ .room-heading{gap:7px}
+ .room-heading h1{font-size:20px}
+ .room-actions .control{min-height:58px}
+}
+@media(max-height:680px) and (max-width:700px){
+ .top{height:56px}
+ #meetContainer{height:calc(100dvh - 205px);min-height:300px}
+ .voice-engine{min-height:calc(100dvh - 205px)}
+ .room-heading{padding:10px 0}
+ .room-heading h1{font-size:19px}
+ .room-actions{padding-block:6px}
+}
