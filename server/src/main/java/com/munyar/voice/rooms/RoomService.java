@@ -123,7 +123,7 @@ public class RoomService {
     }
 
     @Transactional
-    public JoinResult transferOwnership(String id, String ownerMemberId, String newOwnerMemberId) {
+    public RoomView transferOwnership(String id, String ownerMemberId, String newOwnerMemberId) {
         lockRoom(id);
         requireOwner(id, ownerMemberId);
         if (countMember(id, newOwnerMemberId) == 0)
