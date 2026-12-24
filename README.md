@@ -34,8 +34,9 @@
    - `CLOUDFLARE_API_TOKEN`: رمز Cloudflare API الذي أنشأته.
    - `CLOUDFLARE_ACCOUNT_ID`: معرّف حساب Cloudflare.
 3. افتح تبويب **Actions** في GitHub، اختر workflow **One-time Cloudflare setup** ثم **Run workflow**.
-4. سينشئ الإعداد تلقائياً تطبيق Realtime SFU ومفتاح TURN، وينشر Worker، ويضع مفاتيح SFU/TURN كـ Worker secrets. لا يطبع المفاتيح في سجل التنفيذ.
-5. بعد نجاح الإعداد، يصبح `REALTIME_SFU_APP_ID` و`TURN_KEY_ID` محفوظين كمتغيرات GitHub، وتُحفظ معرّفات SFU وTURN غير السرية تُحفظ كمتغيرات GitHub وتُمرر عند النشر، بينما تُحفظ مفاتيح SFU وTURN السرية داخل Worker فقط.\n6. بعد دمج التحديث إلى `main`، يشغّل GitHub Actions الفحوصات ثم ينشر Worker والملفات الثابتة تلقائياً عبر workflow `Deploy MUNYAR VOICE to Cloudflare`. لا يحتاج كل تحديث إلى إنشاء SFU/TURN جديدين.
+4. سينشئ الإعداد تلقائياً تطبيق Realtime SFU ومفتاح TURN، وينشر Worker، ويضع مفاتيح SFU/TURN السرية داخل Worker دون طباعتها في السجلات.
+5. بعد نجاح الإعداد، يُحفظ المعرّفان غير السريين `REALTIME_SFU_APP_ID` و`TURN_KEY_ID` كمتغيرين في GitHub، وتُمرر قيمتهما مع كل نشر لاحق.
+6. بعد دمج التحديث إلى `main`، يشغّل GitHub Actions الفحوصات ثم ينشر Worker والملفات الثابتة تلقائياً عبر workflow `Deploy MUNYAR VOICE to Cloudflare`. لا يحتاج كل تحديث إلى إنشاء SFU/TURN جديدين.
 
 **شغّل الإعداد الآلي مرة واحدة فقط.** إذا كان متغير `REALTIME_SFU_APP_ID` موجوداً مسبقاً، سيرفض الإعداد إنشاء موارد مكررة. لا ترسل Cloudflare API Token أو App Secret أو TURN secret داخل المحادثة أو في ملفات المستودع.
 
