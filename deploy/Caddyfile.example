@@ -1,0 +1,8 @@
+# Example reverse proxy on the VPS host. Replace both hostnames.
+voice.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8081
+}
+
+# Jitsi Meet is managed by its official docker-jitsi-meet stack.
+# Configure meet.example.com in that stack and enable HTTPS there or proxy it separately.
