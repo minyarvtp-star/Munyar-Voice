@@ -15,11 +15,14 @@ The browser must still use JavaScript for microphone permissions and the Jitsi I
 - Java REST endpoints for health, listing public rooms, creating rooms, joining and leaving.
 - Jitsi JWT generation with an application secret.
 - BCrypt hashing for private room PINs.
-- Per-member IDs and server-side membership counting.
+- Per-member IDs, synchronized membership lifecycle and a server-enforced 30-participant room cap.
+- Scheduled cleanup of inactive rooms and conflict responses when a room is full.
 - A responsive browser UI that loads the Jitsi IFrame API from the configured self-hosted Jitsi domain.
 - Nginx static hosting and API proxy configuration.
-- Docker build for the Java API and Compose service for the web/API edge.
-- Basic Java unit tests for room creation, private PIN validation and last-member cleanup.
+- Docker build for the Java API, including an Actuator-backed container healthcheck.
+- Compose waits for the API healthcheck before starting the Nginx web edge.
+- Java unit tests for room creation, private PIN validation, last-member cleanup and participant-cap enforcement.
+- Latest recorded GitHub Actions run #46 passed both Java and web validation.
 
 ## Known limitations — not production-ready yet
 - Room state is in-memory and is lost on API restart. PostgreSQL/Redis persistence and multi-instance coordination are not implemented yet.
