@@ -88,7 +88,6 @@ jobs:
         shell: bash
         run: |
           printf '%s' "$SFU_APP_SECRET" | npx wrangler secret put REALTIME_SFU_BEARER_TOKEN
-          printf '%s' "$TURN_KEY_ID" | npx wrangler secret put TURN_KEY_ID
           printf '%s' "$TURN_KEY_SECRET" | npx wrangler secret put TURN_KEY_API_TOKEN
       - name: Save non-secret runtime identifiers
         env:
