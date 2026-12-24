@@ -25,7 +25,6 @@ $("copyInvite").onclick=async()=>{if(!active)return;const url=new URL(location.h
 $("profileButton").onclick=$("navProfile").onclick=async()=>{await nameReady();const next=prompt("تغيير اسم العرض:",displayName);if(next&&next.trim()){displayName=next.trim().slice(0,24);sessionStorage.setItem("mv-name",displayName);paintName()}};
 $("discoverNav").onclick=()=>{document.getElementById("lobby").scrollIntoView({behavior:"smooth"})};
 $("homeNav").onclick=event=>{if(active){event.preventDefault();leaveRoom(true)}};
-$("chatForm").onsubmit=event=>{event.preventDefault();toast("استخدم المحادثة المدمجة داخل نافذة الغرفة الصوتية.")};
 $("micToggle").onclick=()=>meetApi?.executeCommand("toggleAudio");
 $("handToggle").onclick=()=>meetApi?.executeCommand("toggleRaiseHand");
 $("reportRoom").onclick=()=>toast("ميزة البلاغات ستضاف في مرحلة إدارة المجتمع.");
