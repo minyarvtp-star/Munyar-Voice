@@ -346,3 +346,9 @@ body{padding-bottom:0}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+.member-list{display:grid;gap:10px;max-height:min(52vh,420px);overflow:auto;margin-top:16px}
+.member-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:14px;background:rgba(255,255,255,.035)}
+.member-info{display:grid;gap:3px;min-width:0}.member-info b{font-size:14px}.member-info small,.member-you{font-size:12px;opacity:.7}
+.member-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.member-action{border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:7px 9px;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:11px;cursor:pointer}.member-action.kick{color:#ff9b9b;border-color:rgba(255,100,100,.25)}.member-action.transfer{color:#9dd8ff;border-color:rgba(100,180,255,.25)}
+@media(max-width:420px){.member-row{align-items:flex-start;flex-direction:column}.member-actions{width:100%;justify-content:flex-start}}
