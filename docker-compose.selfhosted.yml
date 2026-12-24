@@ -1,0 +1,21 @@
+# Self-hosted Java API. Jitsi Meet is deployed from its official compose project.
+services:
+  api:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: 8080
+      JITSI_DOMAIN: ${JITSI_DOMAIN}
+      JITSI_APP_ID: ${JITSI_APP_ID}
+      JITSI_APP_SECRET: ${JITSI_APP_SECRET}
+      ROOM_TTL_MINUTES: ${ROOM_TTL_MINUTES:-180}
+    expose: ["8080"]
+    networks: [munyar-internal]
+    healthcheck:
+      test: ["CMD-SHELL","java -version >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+networks:
+  munyar-internal:
+    driver: bridge
