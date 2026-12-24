@@ -4,6 +4,7 @@
     ".write": false,
     "publicRooms": {
       ".read": "auth != null",
+      ".indexOn": ["ended"],
       "$roomId": {
         ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))",
         ".validate": "newData.hasChildren(['name','ownerUid','createdAt','ended'])",
@@ -27,7 +28,7 @@
     "rooms": {
       "$roomId": {
         ".read": "auth != null && (data.child('ownerUid').val() === auth.uid || data.child('members').child(auth.uid).exists() || data.child('joinRequests').child(auth.uid).exists() || root.child('publicRooms').child($roomId).exists())",
-        ".write": "auth != null && !data.exists() && newData.child('ownerUid').val() === auth.uid",
+        ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid && !newData.exists()))",
         ".validate": "newData.hasChildren(['name','ownerUid','createdAt','members','ended'])",
         "name": {
           ".write": "auth != null && data.parent().child('ownerUid').val() === auth.uid",
