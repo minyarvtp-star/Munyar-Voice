@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "check": "node --check src/worker.js && node --check public/app.js && node --check public/sw.js && node scripts/check-config.mjs && node scripts/check-ui.mjs"
+    "check": "node --check src/worker.js && node --check public/app.js && node --check public/sw.js && node scripts/check-config.mjs && node scripts/check-ui.mjs && node scripts/check-serverless.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.55.0"

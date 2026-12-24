@@ -12,7 +12,7 @@ export default {
   if(!url.pathname.startsWith("/api/")) { const asset=await env.ASSETS.fetch(request);const headers=new Headers(asset.headers);headers.set("x-content-type-options","nosniff");headers.set("referrer-policy","strict-origin-when-cross-origin");headers.set("x-frame-options","DENY");headers.set("permissions-policy","microphone=(self), camera=(), geolocation=()");return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers}); }
   if(!sameOrigin(request)) return fail(403,"ORIGIN_REJECTED","الطلب غير مسموح من مصدر خارجي.");
   try {
-   if(url.pathname==="/api/health" && request.method==="GET") return json({ok:true,service:"MUNYAR VOICE API",voiceConfigured:!!(env.REALTIME_SFU_APP_ID&&env.REALTIME_SFU_BEARER_TOKEN)});
+   if(url.pathname==="/api/health" && request.method==="GET") return json({ok:true,service:"MUNYAR VOICE API",voiceConfigured:!!(env.REALTIME_SFU_APP_ID&&env.REALTIME_SFU_BEARER_TOKEN),turnConfigured:!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN)});
    const directory = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
    if(url.pathname==="/api/rooms" && request.method==="GET") return await directory.fetch("https://directory/list");
    if(url.pathname==="/api/rooms" && request.method==="POST") {
