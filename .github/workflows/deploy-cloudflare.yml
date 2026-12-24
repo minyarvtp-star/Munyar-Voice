@@ -32,7 +32,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
+          command: deploy --var "REALTIME_SFU_APP_ID:${{ vars.REALTIME_SFU_APP_ID }}" --var "TURN_KEY_ID:${{ vars.TURN_KEY_ID }}"
       - name: Explain skipped deployment
         if: ${{ env.CF_API_TOKEN == '' || env.CF_ACCOUNT_ID == '' }}
         run: |
