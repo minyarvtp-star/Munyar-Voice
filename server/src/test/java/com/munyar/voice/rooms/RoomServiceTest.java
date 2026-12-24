@@ -71,6 +71,14 @@ class RoomServiceTest {
         assertEquals(1, service.heartbeat(owner.room().id(), guest.memberId()).participants());
     }
 
+    @Test void memberListIsRestrictedToRoomOwner() {
+        var owner = service.create("غرفة خاصة", "", "chat", false, "", "المالك");
+        var guest = service.join(owner.room().id(), null, "ضيف");
+        assertEquals(2, service.members(owner.room().id(), owner.memberId()).size());
+        assertThrows(SecurityException.class,
+                () -> service.members(owner.room().id(), guest.memberId()));
+    }
+
     @Test void rejectsInvalidHeartbeatAndResume() {
         var created = service.create("جلسة", "", "chat", false, "", "المالك");
         assertThrows(SecurityException.class, () -> service.resume(created.room().id(), "unknown"));
