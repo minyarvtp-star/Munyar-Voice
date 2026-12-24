@@ -71,7 +71,8 @@ async function loadRoomMembers(){
  }catch(error){toast(error.message);dialog("manageDialog",false)}
 }
 $("manageRoom").onclick=openRoomManagement;
-\n$("reportRoom").onclick=()=>toast("نظام البلاغات قيد التجهيز؛ لا نعرض إرسالاً وهمياً للبلاغات حالياً.");
+
+$("reportRoom").onclick=()=>toast("نظام البلاغات قيد التجهيز؛ لا نعرض إرسالاً وهمياً للبلاغات حالياً.");
 $("viewReports").classList.add("hidden");
 window.addEventListener("beforeunload",()=>{try{meetApi?.dispose()}catch{}});
 async function restoreRoomSession(){
