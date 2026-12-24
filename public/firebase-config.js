@@ -1,6 +1,3 @@
-// Public Firebase Web SDK configuration for Munyar Voice.
-// Replace the placeholder with the Web API key from Firebase Console > Project settings.
-// This key identifies the project; database access is protected by database.rules.json.
 window.MUNYAR_FIREBASE_CONFIG = {
   apiKey: "REPLACE_WITH_FIREBASE_WEB_API_KEY",
   authDomain: "munyar-voice-b16e1.firebaseapp.com",
