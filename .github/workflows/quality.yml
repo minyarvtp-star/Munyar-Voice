@@ -14,8 +14,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check JavaScript syntax
-        run: node --check public/app.js && node --check public/sw.js
+      - name: Check application JavaScript syntax
+        run: node --check public/app.js
+      - name: Check service worker JavaScript syntax
+        run: node --check public/sw.js
       - name: Check UI references and regression assertions
         run: node scripts/check-ui.mjs
       - name: Check Firebase and manifest JSON
