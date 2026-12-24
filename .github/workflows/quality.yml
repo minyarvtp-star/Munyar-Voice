@@ -1,28 +1,24 @@
 name: Quality checks
-
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, rebuild/mobile-first-product, serverless/cloudflare-realtime]
-
+    branches: [main, migration/firebase-github-pages]
 permissions:
   contents: read
-
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install Wrangler
-        run: npm install --no-audit --no-fund
-      - name: Validate application and serverless architecture
-        run: npm run check
-      - name: Validate Worker bundle and bindings without deploying
-        run: npx wrangler deploy --dry-run --outdir /tmp/munyar-worker-dry-run
+      - name: Check JavaScript syntax
+        run: |
+          node --check public/app.js
+          node --check public/sw.js
+      - name: Validate JSON
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('database.rules.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('public/manifest.webmanifest','utf8'))"
