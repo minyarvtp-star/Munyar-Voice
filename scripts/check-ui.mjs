@@ -16,3 +16,7 @@ assert(css.includes("@media(max-width:600px)") && css.includes("env(safe-area-in
 assert(html.indexOf("lucide.min.js") < html.indexOf("app.js"), "Icon library must load before app.js");
 
 console.log("UI integrity passed: " + ids.size + " HTML IDs, " + new Set(references).size + " app references, responsive styles present.");
+
+assert(app.includes("roomRef.onDisconnect().remove()"), "Owner disconnect must remove the room session");
+assert(app.includes("leave(true)"), "Other participants must exit when the room is deleted or ended");
+assert(app.includes("غرفة نشطة"), "Public room cards must not show a fabricated zero participant count");
