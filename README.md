@@ -1,29 +1,14 @@
 # MUNYAR VOICE
+غرف صوتية عربية على GitHub Pages باستخدام Firebase Anonymous Authentication وRealtime Database وWebRTC mesh.
 
-تطبيق غرف صوتية عربي. يجري نقل المشروع من Cloudflare إلى **GitHub Pages + Firebase Realtime Database + WebRTC peer-to-peer**.
+## إعداد Firebase
+1. Firebase Console للمشروع `munyar-voice-b16e1` → Authentication → Sign-in method → فعّل Anonymous.
+2. Realtime Database → Rules: انشر محتوى `database.rules.json` بعد مراجعته.
+3. Project settings → Your apps → انسخ apiKey وmessagingSenderId وappId إلى `public/firebase-config.js`.
+4. Authentication → Settings → Authorized domains: أضف `minyarvtp-star.github.io`.
+5. فعّل GitHub Pages من Actions/Pages بعد دمج الترحيل.
 
-## البنية المستهدفة
-- GitHub Pages لاستضافة ملفات الواجهة الثابتة.
-- Firebase Authentication (Anonymous) لهوية مؤقتة لكل زائر.
-- Firebase Realtime Database للغرف والعضوية والدردشة وإشارات WebRTC.
-- WebRTC mesh للصوت مباشرة بين الأجهزة، دون SFU أو خادم صوت مركزي.
-- لا يتطلب Cloudflare أو VPS.
+## الصوت
+الصوت اتصال WebRTC مباشر mesh عبر STUN عام؛ بعض الشبكات تحتاج TURN مستقل ولا يوجد SFU. الأداء يتراجع مع زيادة المشاركين. اختبر على جهازين وشبكتين مختلفتين قبل الإطلاق العام. لا يتم تسجيل الصوت.
 
-## مشروع Firebase المرتبط
-- Project ID: `munyar-voice-b16e1`
-- Realtime Database: `https://munyar-voice-b16e1-default-rtdb.firebaseio.com`
-
-## إعداد Firebase المطلوب
-1. في Firebase Console > Authentication > Sign-in method فعّل **Anonymous**.
-2. في Project settings > General > Your apps انسخ Web API Key وApp ID وMessaging Sender ID إلى `public/firebase-config.js` (لا تضع أي Service Account أو Admin SDK key في الموقع).
-3. افتح Realtime Database > Rules وانشر محتوى `database.rules.json`.
-4. فعّل GitHub Pages من Settings > Pages واختر GitHub Actions كمصدر.
-
-## قيود WebRTC
-هذا الإصدار يستهدف اتصالاً مباشراً بين الأقران (mesh)، وليس SFU. يستهلك اتصال mesh موارد أكثر مع كل متحدث؛ لذلك يجب وضع حد عملي للمتحدثين النشطين (يوصى بحد أقصى 4–6) واختبار الاتصال عبر شبكات مختلفة. قد تفشل بعض الشبكات دون TURN؛ لا يمكن ضمان الاتصال العالمي باستخدام STUN وحده.
-
-## الخصوصية
-لا تُسجّل المحادثات الصوتية. تُستخدم قاعدة البيانات لحالة الغرف والرسائل المؤقتة وإشارات الاتصال. يجب تنظيف الغرف والأعضاء والرسائل عند انتهاء الجلسة، مع قواعد صلاحيات صارمة.
-
-## حالة النقل
-هذه التهيئة هي أساس نقل الاستضافة والبيانات. لا تعتبر التطبيق جاهزاً للتشغيل حتى يكتمل محوّل Firebase في الواجهة واختبار إنشاء الغرف والانضمام والصوت بين جهازين.
+لا تضع Admin SDK أو service-account credentials في المستودع. رابط الموقع المتوقع: https://minyarvtp-star.github.io/Munyar-Voice/
