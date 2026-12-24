@@ -19,6 +19,7 @@ public class RoomService {
                              String jitsiToken, String memberId, boolean moderator) {}
     private record Member(String id, String name, boolean moderator, Instant joinedAt) {}
     private static final SecureRandom RANDOM = new SecureRandom();
+    public static final int MAX_PARTICIPANTS = 30;
     private static final BCryptPasswordEncoder PIN_ENCODER = new BCryptPasswordEncoder(12);
     private final Map<String, RoomState> rooms = new ConcurrentHashMap<>();
     private final JitsiTokenService tokens;
@@ -77,6 +78,8 @@ public class RoomService {
                 throw new NoSuchElementException("الغرفة غير موجودة أو انتهت.");
             if (state.isPrivate && (pin==null || !PIN_ENCODER.matches(pin,state.pinHash)))
                 throw new SecurityException("رمز الغرفة غير صحيح.");
+            if (state.members.size() >= MAX_PARTICIPANTS)
+                throw new IllegalStateException("الغرفة مكتملة. الحد الأقصى 30 مشاركاً.");
             String memberId=UUID.randomUUID().toString();
             state.members.put(memberId,new Member(memberId,displayName,false,Instant.now()));
             state.lastActive=Instant.now();
