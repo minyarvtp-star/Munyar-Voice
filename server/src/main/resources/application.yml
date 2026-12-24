@@ -1,0 +1,29 @@
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  shutdown: graceful
+spring:
+  application:
+    name: munyar-voice
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+app:
+  room-ttl-minutes: ${ROOM_TTL_MINUTES:180}
+  jitsi:
+    domain: ${JITSI_DOMAIN:localhost}
+    app-id: ${JITSI_APP_ID:munyar-voice}
+    app-secret: ${JITSI_APP_SECRET:}
+    token-ttl-minutes: ${JITSI_TOKEN_TTL_MINUTES:60}
+logging:
+  level:
+    root: INFO
+    com.munyar.voice: INFO
