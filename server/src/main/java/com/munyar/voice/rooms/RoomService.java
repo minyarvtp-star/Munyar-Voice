@@ -100,6 +100,19 @@ public class RoomService {
         }
     }
 
+    public RoomView heartbeat(String id, String memberId) {
+        RoomState state=Optional.ofNullable(rooms.get(id))
+                .orElseThrow(() -> new NoSuchElementException("انتهت الغرفة."));
+        synchronized (state) {
+            if (rooms.get(id) != state)
+                throw new NoSuchElementException("انتهت الغرفة.");
+            if (memberId==null || !state.members.containsKey(memberId))
+                throw new SecurityException("عضوية الغرفة غير صالحة.");
+            state.lastActive=Instant.now();
+            return view(state);
+        }
+    }
+
     public void leave(String id,String memberId) {
         RoomState state=rooms.get(id);
         if(state==null)return;
