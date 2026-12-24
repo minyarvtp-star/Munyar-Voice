@@ -1,58 +1,56 @@
 # Munyar Voice — Java self-hosted deployment
 
-The application branch is being migrated away from Cloudflare Workers, Durable Objects and Cloudflare Realtime.
-
-## Architecture
-- **Java 21 + Spring Boot** — room API, validation, temporary memberships and signed Jitsi JWTs.
-- **Jitsi Meet + Jitsi Videobridge** — self-hosted WebRTC SFU/media service. JVB is Java-based.
+## Current branch architecture
+- **Java 21 + Spring Boot** — room API, validation, temporary membership capabilities and signed Jitsi JWTs.
+- **PostgreSQL** — persistent room and membership state. Flyway applies schema migrations automatically at startup.
+- **Jitsi Meet + Jitsi Videobridge** — separately hosted WebRTC SFU/media service.
 - **Nginx** — serves the static Arabic web client and reverse-proxies /api to Spring Boot.
-- **Caddy** — optional host-level TLS reverse proxy for the web application.
-- **Linux VPS** — your own machine, public address, network and bandwidth.
+- **Caddy** — optional host-level TLS reverse proxy.
+- **Linux VPS** — required for public deployment and WebRTC media reachability.
 
-The browser must still use JavaScript for microphone permissions and the Jitsi IFrame API. Java cannot replace browser JavaScript. The backend is Java and a future native Android client can also be Java.
+The browser still requires JavaScript for microphone permissions and the Jitsi IFrame API. Java is the backend language; it does not replace browser JavaScript.
 
-## What is implemented in this branch
-- Java REST endpoints for health, listing public rooms, creating rooms, joining and leaving.
-- Jitsi JWT generation with an application secret.
-- `POST /api/rooms/{id}/resume` renews the member token for an existing temporary membership.
-- `POST /api/rooms/{id}/heartbeat` validates membership and refreshes room activity.
-- BCrypt hashing for private room PINs.
-- Per-member IDs, synchronized membership lifecycle and a server-enforced 30-participant room cap.
-- Session resume endpoint for reloading an active room, plus a membership-checked heartbeat that prevents active rooms expiring while participants remain connected.
-- Scheduled cleanup of inactive rooms and conflict responses when a room is full.
-- A responsive browser UI that loads the Jitsi IFrame API from the configured self-hosted Jitsi domain.
-- Mobile layout refinements, accessible status announcements, automatic lobby refresh, invite-link priority and browser-session recovery.
-- Nginx static hosting and API proxy configuration.
-- Docker build for the Java API, including an Actuator-backed container healthcheck.
-- Compose waits for the API healthcheck before starting the Nginx web edge.
-- Java unit tests for room creation, private PIN validation, last-member cleanup, participant-cap enforcement, session resume and heartbeat membership validation.
-- Latest recorded GitHub Actions run #46 passed both Java and web validation.
+## Implemented in this branch
+- PostgreSQL-backed rooms and memberships; active memberships survive Java API restarts.
+- Flyway migration for room and membership tables, with cascading cleanup.
+- Database row locking for join/leave and the 30-participant cap to prevent concurrent overbooking.
+- Public/private rooms, BCrypt-hashed numeric PINs, session resume and membership-validated heartbeat.
+- Room owner transfer and owner-authorized member removal endpoints.
+- Last-member room deletion and scheduled inactive-room TTL cleanup.
+- Signed Jitsi JWT generation and server-side role assignment.
+- Arabic RTL mobile-first web client and PWA metadata.
+- Docker Compose with PostgreSQL persistent volume, Java API and Nginx edge.
+- H2 integration-test profile and tests for persistence, private PINs, capacity, ownership, kick and membership validation.
 
-## Known limitations — not production-ready yet
-- Room state is in-memory and is lost on API restart. PostgreSQL/Redis persistence and multi-instance coordination are not implemented yet.
-- The current API has no durable authentication/authorization layer for moderation, room ownership transfer, reporting or abuse controls.
-- The Jitsi deployment itself is not included in this Compose file. Deploy the official Jitsi Docker project separately and configure JWT authentication consistently.
-- No VPS, DNS, firewall, public IP or TLS certificates are provisioned by repository changes.
-- No real two-device audio test has been completed. Do not treat the UI or a successful build as proof of working audio.
+## API additions
+- `POST /api/rooms/{id}/ownership` — body: `ownerMemberId`, `newOwnerMemberId`.
+- `DELETE /api/rooms/{id}/members/{memberId}` — body: `ownerMemberId`.
+- Existing create/join/leave/resume/heartbeat routes remain available.
 
-## Server requirements
-For a first small test, provision an Ubuntu 24.04 VPS with a public IPv4 address, at least 2 vCPU and 4 GB RAM. Capacity must be sized from actual concurrent participants, bitrate and egress; larger rooms need more CPU, memory and bandwidth.
+## Required configuration
+1. Copy `.env.selfhosted.example` to `.env`.
+2. Set a unique long random `DATABASE_PASSWORD`.
+3. Set `JITSI_DOMAIN`, `JITSI_APP_ID` and a high-entropy `JITSI_APP_SECRET` (at least 32 characters).
+4. Deploy Jitsi separately using the official `jitsi/docker-jitsi-meet` project with matching JWT settings.
+5. Start the application stack with `docker compose -f docker-compose.selfhosted.yml up -d --build`.
+6. Configure HTTPS through the supplied Caddy example and point DNS to the VPS.
+7. Test microphone permissions, two-way audio, reconnect, owner transfer, kick, leaving and room cleanup from at least two devices on different networks.
 
-Create DNS A records for voice.example.com and meet.example.com pointing to the VPS public IP.
+Never commit a real `.env`, database password or Jitsi secret. Use local environment variables or repository secrets.
 
-Allow TCP 80/443 and UDP 10000 in both the VPS provider firewall and UFW. Jitsi may require additional ports depending on the chosen deployment topology. Restrict SSH to trusted source IPs.
+## Important security boundaries
+- Member IDs are temporary bearer capabilities, not user accounts or strong identity authentication. Anyone who obtains one may act as that member until the room is deleted/expired.
+- Owner-only actions currently authorize using the owner member capability. This is suitable for a controlled prototype, not a substitute for durable user authentication, account recovery or audited admin identity.
+- Rate limiting, abuse reporting/moderation workflows, bans, audit logs and anti-spam controls remain to be completed before an unrestricted public launch.
+- No audio recording is implemented by this application; Jitsi deployment and server logging still require a separate privacy review and retention policy.
+- PostgreSQL data is persistent. Room/member rows are deleted when the last member leaves or the inactivity TTL expires; database backups and disk retention must be configured by the operator.
 
-## Deploy the application edge
-1. Install Docker Engine and the Docker Compose plugin.
-2. Copy .env.selfhosted.example to .env.
-3. Set JITSI_DOMAIN, JITSI_APP_ID, and a high-entropy JITSI_APP_SECRET (at least 32 random characters). Never commit the real .env.
-4. Deploy the official Jitsi stack from jitsi/docker-jitsi-meet with JWT authentication enabled. Configure the same app ID and secret, and the Jitsi domain.
-5. Start this repository's app edge with docker compose -f docker-compose.selfhosted.yml up -d --build. Nginx listens only on host loopback port 8081.
-6. Configure Caddy using deploy/Caddyfile.example (replace the example hostname) to provide HTTPS and proxy to 127.0.0.1:8081.
-7. Open the HTTPS site and test joining from two devices on different networks. Confirm microphone permissions, two-way audio, reconnect, leaving and room cleanup.
+## Network requirements and limits
+A public VPS, DNS, HTTPS, TCP 80/443 and reachable Jitsi media transport are required. Jitsi Videobridge normally needs UDP 10000 reachable from the internet, plus any additional ports required by the chosen official Jitsi deployment. A TCP-only tunnel is not a replacement for WebRTC media transport.
 
-## Tunnels
-A tunnel can be used for private administration or temporary access to the web/API edge. It is not a replacement for the Jitsi media server. Public WebRTC voice requires reachable media transport; Jitsi Videobridge normally needs UDP 10000 reachable from the internet. A TCP-only reverse tunnel is not sufficient for reliable public audio.
+GitHub Pages cannot host the Java API, PostgreSQL or Jitsi media service. Repository changes do not provision a VPS, DNS, firewall rules or TLS certificates. No physical-device or cross-network audio test is claimed until actually performed.
 
-## Privacy
-The intended product behavior is temporary rooms and no audio recording. This initial in-memory implementation still needs a privacy/security review, retention tests and explicit cleanup behavior before public launch.
+## Local checks
+- `npm ci && npm run check`
+- `mvn -B -f server/pom.xml verify`
+- `docker compose --env-file .env -f docker-compose.selfhosted.yml config`
