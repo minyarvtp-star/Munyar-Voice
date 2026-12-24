@@ -68,8 +68,15 @@ public class RoomController {
         catch(SecurityException e) { throw new ResponseStatusException(HttpStatus.FORBIDDEN,e.getMessage()); }
     }
 
+    @PostMapping("/rooms/{id}/members")
+    public List<RoomService.MemberView> members(@PathVariable String id,@Valid @RequestBody ResumeRoom r) {
+        try { return service.members(id,r.memberId()); }
+        catch(NoSuchElementException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage()); }
+        catch(SecurityException e) { throw new ResponseStatusException(HttpStatus.FORBIDDEN,e.getMessage()); }
+    }
+
     @PostMapping("/rooms/{id}/ownership")
-    public RoomService.JoinResult transferOwnership(@PathVariable String id,
+    public RoomService.RoomView transferOwnership(@PathVariable String id,
             @Valid @RequestBody OwnershipChange request) {
         try { return service.transferOwnership(id,request.ownerMemberId(),request.newOwnerMemberId()); }
         catch(NoSuchElementException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage()); }
