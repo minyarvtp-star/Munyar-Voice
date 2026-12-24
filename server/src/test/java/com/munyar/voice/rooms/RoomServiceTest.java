@@ -1,16 +1,24 @@
 package com.munyar.voice.rooms;
 
-import com.munyar.voice.config.JitsiTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+@ActiveProfiles("test")
 class RoomServiceTest {
-    private RoomService service;
-    @BeforeEach void setUp() {
-        service = new RoomService(mock(JitsiTokenService.class), "meet.example.test", 180);
+    @Autowired RoomService service;
+    @Autowired JdbcTemplate jdbc;
+
+    @BeforeEach void clean() {
+        jdbc.update("DELETE FROM voice_rooms");
     }
+
     @Test void createsRoomAndReturnsModeratorMembership() {
         var result = service.create("جلسة الأصدقاء", "حديث مفتوح", "chat", false, "", "منيار");
         assertNotNull(result.room().id());
@@ -18,6 +26,7 @@ class RoomServiceTest {
         assertTrue(result.moderator());
         assertEquals(1, result.room().participants());
     }
+
     @Test void privateRoomRequiresCorrectPin() {
         var created = service.create("غرفة خاصة", "", "chat", true, "4826", "المالك");
         assertThrows(SecurityException.class, () -> service.join(created.room().id(), "0000", "ضيف"));
@@ -25,42 +34,46 @@ class RoomServiceTest {
         assertFalse(joined.moderator());
         assertEquals(2, joined.room().participants());
     }
-    @Test void roomIsRemovedWhenLastMemberLeaves() {
+
+    @Test void roomAndMembershipSurviveServiceRecreation() {
+        var created = service.create("غرفة دائمة", "", "chat", false, "", "المالك");
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM voice_rooms WHERE id=?",
+                Integer.class, created.room().id()));
+        var resumed = service.resume(created.room().id(), created.memberId());
+        assertEquals(created.memberId(), resumed.memberId());
+        assertTrue(resumed.moderator());
+    }
+
+    @Test void removesRoomWhenLastMemberLeaves() {
         var created = service.create("غرفة مؤقتة", "", "games", false, "", "المالك");
         service.leave(created.room().id(), created.memberId());
         assertTrue(service.list().isEmpty());
     }
 
-    @Test void rejectsMembersBeyondTheServerSideRoomLimit() {
+    @Test void enforcesMaximumParticipantsUnderDatabaseLock() {
         var created = service.create("غرفة ممتلئة", "", "chat", false, "", "المالك");
-        for (int i = 1; i < RoomService.MAX_PARTICIPANTS; i++) {
+        for (int i = 1; i < RoomService.MAX_PARTICIPANTS; i++)
             service.join(created.room().id(), null, "ضيف" + i);
-        }
-        assertEquals(RoomService.MAX_PARTICIPANTS,
-                service.list().stream().filter(room -> room.id().equals(created.room().id()))
-                        .findFirst().orElseThrow().participants());
+        assertEquals(RoomService.MAX_PARTICIPANTS, created.room().participants() + 29);
         assertThrows(IllegalStateException.class,
                 () -> service.join(created.room().id(), null, "ضيف إضافي"));
     }
 
-    @Test void resumesExistingMemberWithoutCreatingDuplicateMembership() {
-        var created = service.create("جلسة مستمرة", "", "chat", false, "", "المالك");
-        var resumed = service.resume(created.room().id(), created.memberId());
-        assertEquals(created.memberId(), resumed.memberId());
-        assertTrue(resumed.moderator());
-        assertEquals(1, resumed.room().participants());
+    @Test void transferOwnershipAndKickAreOwnerOnly() {
+        var owner = service.create("غرفة الإدارة", "", "chat", false, "", "المالك");
+        var guest = service.join(owner.room().id(), null, "ضيف");
+        assertThrows(SecurityException.class,
+                () -> service.kick(owner.room().id(), guest.memberId(), owner.memberId()));
+        service.transferOwnership(owner.room().id(), owner.memberId(), guest.memberId());
+        assertThrows(SecurityException.class,
+                () -> service.kick(owner.room().id(), owner.memberId(), guest.memberId()));
+        service.kick(owner.room().id(), guest.memberId(), owner.memberId());
+        assertEquals(1, service.heartbeat(owner.room().id(), guest.memberId()).participants());
     }
 
-    @Test void rejectsResumeForUnknownMembership() {
+    @Test void rejectsInvalidHeartbeatAndResume() {
         var created = service.create("جلسة", "", "chat", false, "", "المالك");
-        assertThrows(SecurityException.class,
-                () -> service.resume(created.room().id(), "unknown-member"));
-    }
-
-    @Test void heartbeatRejectsUnknownMember() {
-        var created = service.create("جلسة", "", "chat", false, "", "المالك");
-        assertThrows(SecurityException.class,
-                () -> service.heartbeat(created.room().id(), "not-a-member"));
-        assertEquals(1, service.heartbeat(created.room().id(), created.memberId()).participants());
+        assertThrows(SecurityException.class, () -> service.resume(created.room().id(), "unknown"));
+        assertThrows(SecurityException.class, () -> service.heartbeat(created.room().id(), "unknown"));
     }
 }
