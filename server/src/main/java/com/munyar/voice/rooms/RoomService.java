@@ -20,6 +20,7 @@ public class RoomService {
                            int participants, Instant createdAt) {}
     public record JoinResult(RoomView room, String displayName, String jitsiDomain,
                              String jitsiToken, String memberId, boolean moderator) {}
+    public record MemberView(String id, String displayName, boolean moderator) {}
     private record RoomRow(String id, String name, String topic, String type, boolean isPrivate,
                            String pinHash, String ownerId, Instant createdAt) {}
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -122,6 +123,20 @@ public class RoomService {
         else touch(id);
     }
 
+    @Transactional(readOnly = true)
+    public List<MemberView> members(String id, String requesterMemberId) {
+        RoomRow room = loadRoom(id);
+        Boolean moderator = jdbc.query("SELECT moderator FROM voice_room_members WHERE room_id=? AND id=?",
+                (rs, n) -> rs.getBoolean("moderator"), id, requesterMemberId)
+                .stream().findFirst().orElseThrow(() -> new SecurityException("عضوية الغرفة غير صالحة."));
+        if (!moderator) throw new SecurityException("قائمة الأعضاء متاحة لمالك الغرفة فقط.");
+        return jdbc.query("""
+                SELECT id,display_name,moderator FROM voice_room_members
+                WHERE room_id=? ORDER BY moderator DESC,joined_at ASC
+                """, (rs, n) -> new MemberView(rs.getString("id"),
+                rs.getString("display_name"), rs.getBoolean("moderator")), room.id());
+    }
+
     @Transactional
     public RoomView transferOwnership(String id, String ownerMemberId, String newOwnerMemberId) {
         lockRoom(id);
@@ -132,8 +147,7 @@ public class RoomService {
         jdbc.update("UPDATE voice_room_members SET moderator=TRUE WHERE room_id=? AND id=?", id, newOwnerMemberId);
         jdbc.update("UPDATE voice_rooms SET owner_member_id=? WHERE id=?", newOwnerMemberId, id);
         touch(id);
-        var member = jdbc.queryForMap("SELECT display_name FROM voice_room_members WHERE room_id=? AND id=?", id, newOwnerMemberId);
-        return joinResult(loadRoom(id), newOwnerMemberId, (String) member.get("display_name"), true);
+        return view(loadRoom(id));
     }
 
     @Transactional
