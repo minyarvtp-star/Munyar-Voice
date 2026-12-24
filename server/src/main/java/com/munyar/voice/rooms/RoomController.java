@@ -50,6 +50,12 @@ public class RoomController {
         catch(NoSuchElementException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage()); }
         catch(SecurityException e) { throw new ResponseStatusException(HttpStatus.FORBIDDEN,e.getMessage()); }
     }
+    @PostMapping("/rooms/{id}/heartbeat")
+    public RoomService.RoomView heartbeat(@PathVariable String id,@Valid @RequestBody ResumeRoom r) {
+        try { return service.heartbeat(id,r.memberId()); }
+        catch(NoSuchElementException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage()); }
+        catch(SecurityException e) { throw new ResponseStatusException(HttpStatus.FORBIDDEN,e.getMessage()); }
+    }
     @PostMapping("/rooms/{id}/leave") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void leave(@PathVariable String id,@Valid @RequestBody LeaveRoom r) {
         try { service.leave(id,r.memberId()); }
