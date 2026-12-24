@@ -1,4 +1,4 @@
-# Self-hosted Java API. Jitsi Meet is deployed from its official compose project.
+# Self-hosted application edge and Java API. Deploy Jitsi separately using its official compose stack.
 services:
   api:
     build: ./server
@@ -16,6 +16,16 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+  web:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - ./public:/usr/share/nginx/html:ro
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [munyar-internal]
 networks:
   munyar-internal:
     driver: bridge
