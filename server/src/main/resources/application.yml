@@ -7,6 +7,17 @@ spring:
     name: munyar-voice
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://postgres:5432/munyar_voice}
+    username: ${DATABASE_USER:munyar}
+    password: ${DATABASE_PASSWORD:change-this-database-password}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 30000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
 management:
   endpoints:
     web:
@@ -16,6 +27,7 @@ management:
     health:
       probes:
         enabled: true
+      show-details: never
 app:
   room-ttl-minutes: ${ROOM_TTL_MINUTES:180}
   jitsi:
