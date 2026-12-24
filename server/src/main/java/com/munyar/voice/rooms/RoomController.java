@@ -41,6 +41,7 @@ public class RoomController {
         try { return service.join(id,r.pin(),r.displayName().trim()); }
         catch(NoSuchElementException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,e.getMessage()); }
         catch(SecurityException e) { throw new ResponseStatusException(HttpStatus.FORBIDDEN,e.getMessage()); }
+        catch(IllegalStateException e) { throw new ResponseStatusException(HttpStatus.CONFLICT,e.getMessage()); }
     }
     @PostMapping("/rooms/{id}/leave") @ResponseStatus(HttpStatus.NO_CONTENT)
     public void leave(@PathVariable String id,@Valid @RequestBody LeaveRoom r) {
