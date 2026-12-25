@@ -1,0 +1,35 @@
+name: Munyar Live Quality
+on:
+  push:
+    branches: [munyar-live]
+    paths: ['munyar-live/**', '.github/workflows/munyar-live-quality.yml']
+  pull_request:
+    branches: [main]
+    paths: ['munyar-live/**', '.github/workflows/munyar-live-quality.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate JavaScript syntax
+        run: |
+          node --check munyar-live/app.js
+          node --check munyar-live/rtc.js
+          node --check munyar-live/sw.js
+          node --check munyar-live/firebase-config.js
+      - name: Validate JSON files
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('munyar-live/manifest.webmanifest','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('munyar-live/database.rules.json','utf8'))"
+      - name: Verify required app files
+        run: |
+          test -s munyar-live/index.html
+          test -s munyar-live/styles.css
+          test -s munyar-live/app.js
+          grep -q 'Munyar Live' munyar-live/index.html

@@ -1,0 +1,30 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      ".read": "auth != null",
+      "$roomId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('ownerId').val() === auth.uid) || (data.exists() && data.child('ownerId').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['name', 'category', 'ownerId', 'status', 'privacy']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 42 && newData.child('ownerId').isString() && newData.child('category').isString() && newData.child('privacy').val() === 'public' && newData.child('status').val() === 'active'",
+        "members": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('status').val() === 'active'",
+            ".validate": "newData.hasChildren(['name', 'online']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('online').val() === true"
+          }
+        }
+      }
+    },
+    "roomSignals": {
+      "$roomId": {
+        "$targetUid": {
+          ".read": "auth != null && auth.uid === $targetUid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
+          "$signalId": {
+            ".write": "auth != null && ((newData.exists() && newData.child('from').val() === auth.uid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && root.child('rooms').child($roomId).child('members').child($targetUid).exists()) || (!newData.exists() && auth.uid === $targetUid))",
+            ".validate": "newData.hasChildren(['from', 'type']) && newData.child('type').isString() && newData.child('type').val().matches(/^(offer|answer|candidate)$/)"
+          }
+        }
+      }
+    }
+  }
+}
