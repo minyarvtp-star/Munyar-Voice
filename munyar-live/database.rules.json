@@ -20,7 +20,7 @@
         "$targetUid": {
           ".read": "auth != null && auth.uid === $targetUid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists()",
           "$signalId": {
-            ".write": "auth != null && newData.child('from').val() === auth.uid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && root.child('rooms').child($roomId).child('members').child($targetUid).exists()",
+            ".write": "auth != null && ((newData.exists() && newData.child('from').val() === auth.uid && root.child('rooms').child($roomId).child('members').child(auth.uid).exists() && root.child('rooms').child($roomId).child('members').child($targetUid).exists()) || (!newData.exists() && auth.uid === $targetUid))",
             ".validate": "newData.hasChildren(['from', 'type']) && newData.child('type').isString() && newData.child('type').val().matches(/^(offer|answer|candidate)$/)"
           }
         }
