@@ -11,7 +11,7 @@ export async function joinVoiceRoom({db,user,room,onExit}) {
   }
   const base = `rooms/${room.id}`, members = ref(db, `${base}/members`);
   const mine = ref(db, `${base}/members/${user.uid}`);
-  const inbox = ref(db, `${base}/signals/${user.uid}`);
+  const inbox = ref(db, `roomSignals/${room.id}/${user.uid}`);
   const peers = new Map();
   let stream, closed = false, memberListener, inboxListener, membersListener;
   const root = document.createElement("div");
@@ -26,7 +26,7 @@ export async function joinVoiceRoom({db,user,room,onExit}) {
   document.body.append(root);
   const status = root.querySelector("#voiceStatus"), memberBox = root.querySelector("#voiceMembers");
   const say = t => { if (!closed) status.textContent = t; };
-  const send = (to, data) => push(ref(db, `${base}/signals/${to}`), {from:user.uid,...data,at:serverTimestamp()});
+  const send = (to, data) => push(ref(db, `roomSignals/${room.id}/${to}`), {from:user.uid,...data,at:serverTimestamp()});
   function paintMembers(data) {
     if (!data) return;
     memberBox.innerHTML = Object.entries(data).map(([uid,m]) =>
@@ -94,7 +94,7 @@ export async function joinVoiceRoom({db,user,room,onExit}) {
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
     await set(mine,{name:user.displayName||"عضو Munyar",joinedAt:serverTimestamp(),online:true});
     await onDisconnect(mine).remove();
-    inboxListener=onChildAdded(inbox,snap=>handleSignal(snap.val()).catch(err=>console.warn("signal",err)));
+    inboxListener=onChildAdded(inbox,snap=>handleSignal(snap.val()).catch(err=>console.warn("signal",err)).finally(()=>remove(snap.ref).catch(()=>{})));
     membersListener=onValue(members,snap=>{
       const data=snap.val()||{};paintMembers(data);
       const ids=Object.keys(data).filter(id=>id!==user.uid);
