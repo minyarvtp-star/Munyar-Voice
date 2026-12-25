@@ -1,5 +1,5 @@
 import {
-  ref, set, push, onValue, onChildAdded, onDisconnect, remove,
+  ref, get, set, push, onValue, onChildAdded, onDisconnect, remove,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
 
@@ -92,13 +92,15 @@ export async function joinVoiceRoom({db,user,room,onExit}) {
   });
   try {
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+    const currentMembers = (await get(members)).val() || {};
+    if (Object.keys(currentMembers).length >= 4) throw new Error("الغرفة ممتلئة حالياً (الحد التجريبي 4 مشاركين).");
     await set(mine,{name:user.displayName||"عضو Munyar",joinedAt:serverTimestamp(),online:true});
     await onDisconnect(mine).remove();
     inboxListener=onChildAdded(inbox,snap=>handleSignal(snap.val()).catch(err=>console.warn("signal",err)).finally(()=>remove(snap.ref).catch(()=>{})));
     membersListener=onValue(members,snap=>{
       const data=snap.val()||{};paintMembers(data);
       const ids=Object.keys(data).filter(id=>id!==user.uid);
-      if(ids.length>=4) say("الغرفة وصلت للحد التجريبي (4 مشاركين).");
+      if(ids.length>=4){say("الغرفة ممتلئة (4 مشاركين).");leave();return;}
       else say("أنت داخل الغرفة · الميكروفون جاهز");
       ids.slice(0,3).forEach(id=>{if(user.uid>id && !peers.has(id))makePeer(id,true).catch(e=>console.warn(e));});
     });
