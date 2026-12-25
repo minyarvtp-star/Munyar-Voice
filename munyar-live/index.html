@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090f1e"><meta name="description" content="Munyar Live — مجتمع صوتي واجتماعي يجمع الناس.">
+  <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700;800&family=DM+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css"><title>Munyar Live</title>
+</head>
+<body>
+  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Munyar Live"><span class="brand-mark">M</span><span><b>MUNYAR</b><small>LIVE COMMUNITY</small></span></a>
+    <div class="top-actions"><span class="connection" id="connection"><i></i> وضع تجريبي</span><button class="icon-btn" id="notifications" aria-label="الإشعارات">♧<em></em></button><button class="avatar" id="profileBtn" aria-label="الملف الشخصي">م</button></div>
+  </header>
+  <main class="app-shell">
+    <section class="welcome"><div><p class="eyebrow">مساحتك، صوتك، مجتمعك</p><h1>كل حكاية تبدأ <span>بلقاء.</span></h1><p class="sub">ادخل أجواء المجتمع، اكتشف غرفاً جديدة وتعرّف إلى أشخاص يشاركونك الاهتمامات.</p></div><div class="welcome-orb"><span>✦</span><b>ML</b></div></section>
+    <section class="quick-stats"><div><b id="roomCount">12</b><span>غرفة نشطة</span></div><div><b>2.4K</b><span>متصلون الآن</span></div><div><b>24/7</b><span>مجتمعك مفتوح</span></div></section>
+    <section class="section-head"><div><p class="eyebrow">DISCOVER</p><h2>اكتشف الغرف</h2></div><button class="text-btn" id="allRooms">عرض الكل <span>←</span></button></section>
+    <div class="filters" id="filters"><button class="filter active" data-filter="all">الكل</button><button class="filter" data-filter="social">اجتماعية</button><button class="filter" data-filter="music">موسيقى</button><button class="filter" data-filter="games">ألعاب</button><button class="filter" data-filter="talk">نقاشات</button></div>
+    <section class="room-grid" id="roomGrid" aria-live="polite"></section>
+    <section class="create-banner"><div class="banner-icon">＋</div><div><b>لم تجد مساحتك؟</b><p>أنشئ غرفة وابدأ جلسة جديدة مع مجتمعك.</p></div><button class="primary-btn" id="createRoom">إنشاء غرفة</button></section>
+    <section class="section-head feed-head"><div><p class="eyebrow">COMMUNITY</p><h2>من المجتمع</h2></div><button class="text-btn" id="newPost">＋ منشور جديد</button></section>
+    <section class="feed" id="feed">
+      <article class="post"><div class="post-top"><span class="avatar coral">ل</span><div><b>ليان</b><small>منذ 8 دقائق · <span>✦ عام</span></small></div><button class="dots">•••</button></div><p>أحياناً أجمل الأحاديث تبدأ من غرفة ما كنت ناوي تدخلها. مساء الخير للجميع ✨</p><div class="post-actions"><button data-like>♡ <span>18</span></button><button>◯ 4 تعليقات</button><button>↗ مشاركة</button></div></article>
+      <article class="post"><div class="post-top"><span class="avatar violet">ع</span><div><b>عمر</b><small>منذ 22 دقيقة · <span>✦ عام</span></small></div><button class="dots">•••</button></div><p>مين جاهز لتحدي معلومات عامة الليلة؟ جهزت أسئلة حلوة 🎯</p><div class="post-actions"><button data-like>♡ <span>9</span></button><button>◯ تعليقان</button><button>↗ مشاركة</button></div></article>
+    </section>
+  </main>
+  <nav class="bottom-nav" aria-label="التنقل"><button class="nav-item selected" data-tab="home"><span>⌂</span><small>الرئيسية</small></button><button class="nav-item" data-tab="rooms"><span>◉</span><small>الغرف</small></button><button class="nav-create" id="navCreate">＋</button><button class="nav-item" data-tab="community"><span>▤</span><small>المجتمع</small></button><button class="nav-item" data-tab="me"><span>◌</span><small>حسابي</small></button></nav>
+  <dialog id="roomDialog" class="modal"><form method="dialog" id="roomForm"><button class="close" aria-label="إغلاق">×</button><p class="eyebrow">CREATE A SPACE</p><h2>أنشئ غرفتك</h2><label>اسم الغرفة<input id="roomName" maxlength="42" required placeholder="مثلاً: سهرة أصدقاء ✨"></label><label>التصنيف<select id="roomCategory"><option value="social">اجتماعية</option><option value="music">موسيقى</option><option value="games">ألعاب</option><option value="talk">نقاشات</option></select></label><label>الخصوصية<select id="roomPrivacy"><option value="public">عامة</option><option value="private">خاصة برمز</option></select></label><button class="primary-btn wide" value="create">إنشاء الغرفة</button></form></dialog>
+  <dialog id="noticeDialog" class="modal"><div class="notice-body"><button class="close" id="noticeClose">×</button><p class="eyebrow">MUNYAR LIVE</p><h2 id="noticeTitle">قريباً</h2><p id="noticeText">هذه الميزة قيد التجهيز.</p><button class="primary-btn wide" id="noticeOk">حسناً</button></div></dialog>
+  <script type="module" src="./app.js"></script>
+</body></html>
