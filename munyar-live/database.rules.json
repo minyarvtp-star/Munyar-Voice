@@ -6,7 +6,7 @@
       ".read": "auth != null",
       "$roomId": {
         ".write": "auth != null && ((!data.exists() && newData.child('ownerId').val() === auth.uid) || (data.exists() && data.child('ownerId').val() === auth.uid))",
-        ".validate": "newData.hasChildren(['name', 'category', 'ownerId', 'status', 'privacy']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 42 && newData.child('ownerId').val().isString() && newData.child('category').isString() && newData.child('privacy').val() === 'public' && newData.child('status').val() === 'active'",
+        ".validate": "newData.hasChildren(['name', 'category', 'ownerId', 'status', 'privacy']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 42 && newData.child('ownerId').isString() && newData.child('category').isString() && newData.child('privacy').val() === 'public' && newData.child('status').val() === 'active'",
         "members": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('status').val() === 'active'",
