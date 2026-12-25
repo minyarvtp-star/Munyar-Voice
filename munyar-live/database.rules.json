@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      ".read": "auth != null",
+      "$roomId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('ownerId').val() === auth.uid) || (data.exists() && data.child('ownerId').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['name', 'category', 'ownerId', 'status', 'privacy']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 42 && newData.child('category').isString() && newData.child('ownerId').val() === auth.uid && newData.child('privacy').val() === 'public' && newData.child('status').val() === 'active'"
+      }
+    }
+  }
+}
