@@ -2,6 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebas
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { getDatabase, ref, onValue, push, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { joinVoiceRoom } from "./rtc.js";
 
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
@@ -24,9 +25,14 @@ function renderRooms(){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function notice(title,text){$("#noticeTitle").textContent=title;$("#noticeText").textContent=text;$("#noticeDialog").showModal();}
 function openCreate(){$("#roomDialog").showModal();}
-function joinRoom(id){const r=rooms.find(x=>x.id===id);if(!r)return;notice(r.name,"تم اختيار الغرفة. سيتم تفعيل الدخول الصوتي المباشر بعد ربط إعدادات Firebase وإكمال خدمة الإشارات الصوتية. لا يتم إنشاء اتصال صوتي وهمي في هذه النسخة.");}
+async function joinRoom(id){
+ const r=rooms.find(x=>x.id===id);if(!r)return;
+ if(!db||!user){notice("الاتصال غير جاهز","يلزم تسجيل الدخول المجهول والاتصال بقاعدة Firebase أولاً.");return;}
+ try{await joinVoiceRoom({db,user,room:r});}
+ catch(err){notice("تعذر دخول الغرفة",err.message||"تحقق من الميكروفون والاتصال وقواعد قاعدة البيانات.");}
+}
 $("#createRoom").addEventListener("click",openCreate);$("#navCreate").addEventListener("click",openCreate);
-$("#roomForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("#roomName").value.trim();if(!name)return;const room={name,category:$("#roomCategory").value,privacy:$("#roomPrivacy").value,host:user?.uid?"عضو Munyar":"ضيف تجريبي",count:1,icon:({social:"☕",music:"♫",games:"♟",talk:"✦"})[$("#roomCategory").value],createdAt:Date.now()};try{if(db&&user&&room.privacy==="public"){const node=push(ref(db,"rooms"));await set(node,{...room,ownerId:user.uid,createdAt:serverTimestamp(),status:"active"});room.id=node.key;}else room.id="local-"+Date.now();rooms.unshift(room);renderRooms();$("#roomDialog").close();$("#roomForm").reset();notice("تم تجهيز الغرفة","أضيفت الغرفة إلى القائمة. الربط السحابي يتطلب إعداد Firebase الخاص بالمشروع.");}catch(err){notice("تعذر إنشاء الغرفة",err.message||"تحقق من إعدادات Firebase وقواعد قاعدة البيانات.");}});
+$("#roomForm").addEventListener("submit",async e=>{e.preventDefault();const name=$("#roomName").value.trim();if(!name)return;const room={name,category:$("#roomCategory").value,privacy:$("#roomPrivacy").value,host:user?.uid?"عضو Munyar":"ضيف تجريبي",count:1,icon:({social:"☕",music:"♫",games:"♟",talk:"✦"})[$("#roomCategory").value],createdAt:Date.now()};try{if(room.privacy!=="public")throw new Error("الغرف الخاصة برمز دخول غير متاحة بعد. اختر غرفة عامة حالياً.");if(db&&user){const node=push(ref(db,"rooms"));await set(node,{...room,ownerId:user.uid,createdAt:serverTimestamp(),status:"active"});room.id=node.key;}else throw new Error("تعذر الاتصال بقاعدة البيانات. تحقق من اتصال Firebase.");rooms.unshift(room);renderRooms();$("#roomDialog").close();$("#roomForm").reset();notice("تم تجهيز الغرفة","أضيفت الغرفة إلى القائمة. الربط السحابي يتطلب إعداد Firebase الخاص بالمشروع.");}catch(err){notice("تعذر إنشاء الغرفة",err.message||"تحقق من إعدادات Firebase وقواعد قاعدة البيانات.");}});
 $("#filters").addEventListener("click",e=>{const b=e.target.closest("[data-filter]");if(!b)return;filter=b.dataset.filter;$$(".filter").forEach(x=>x.classList.toggle("active",x===b));renderRooms();});
 $("#noticeClose").addEventListener("click",()=>$("#noticeDialog").close());$("#noticeOk").addEventListener("click",()=>$("#noticeDialog").close());
 $("#newPost").addEventListener("click",()=>notice("المنشورات","واجهة المجتمع جاهزة للتصميم؛ سنربط إنشاء المنشورات والتعليقات والتخزين الآمن في مرحلة النظام الاجتماعي."));
