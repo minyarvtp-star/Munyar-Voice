@@ -20,6 +20,7 @@ jobs:
       - name: Validate JavaScript syntax
         run: |
           node --check munyar-live/app.js
+          node --check munyar-live/rtc.js
           node --check munyar-live/sw.js
           node --check munyar-live/firebase-config.js
       - name: Validate JSON files
